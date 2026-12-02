@@ -54,7 +54,27 @@ ruleTester.run('prefer-array-fill', preferArrayFill, {
 
     // Non-constant callback - logical/conditional containing a call
     'const arr = Array.from({length: 5}, () => a || getVal())',
-    'const arr = [...Array(5)].map(() => a ? getVal() : b)'
+    'const arr = [...Array(5)].map(() => a ? getVal() : b)',
+
+    // Regex literal creates a new RegExp each time
+    'const arr = Array.from({length: 5}, () => /a/g)',
+    'const arr = [...Array(5)].map(() => /a/g)',
+
+    // `arguments` differs per call
+    'const arr = Array.from({length: 5}, function() { return arguments })',
+    'const arr = [...Array(5)].map(function() { return arguments[0] })',
+
+    // Async callbacks return a new Promise each time
+    'const arr = Array.from({length: 5}, async () => 0)',
+    'const arr = [...Array(5)].map(async function() { return 0 })',
+
+    // Generator callbacks return a new iterator each time
+    'const arr = Array.from({length: 5}, function*() { return 0 })',
+    'const arr = [...Array(5)].map(function*() { return 0 })',
+
+    // `delete` has a side effect on each call
+    'const arr = Array.from({length: 5}, () => delete obj.x)',
+    'const arr = [...Array(5)].map(() => delete obj.x)'
   ],
 
   invalid: [

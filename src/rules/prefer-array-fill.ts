@@ -9,8 +9,11 @@ import type {
 function isConstantExpression(node: Expression): boolean {
   switch (node.type) {
     case 'Literal':
+      // Regex literals create a new RegExp object on each evaluation
+      return !('regex' in node);
     case 'Identifier':
-      return true;
+      // `arguments` differs per call in non-arrow functions
+      return node.name !== 'arguments';
     case 'CallExpression':
     case 'NewExpression':
     case 'ObjectExpression':
@@ -23,7 +26,8 @@ function isConstantExpression(node: Expression): boolean {
         (!node.computed || isConstantExpression(node.property as Expression))
       );
     case 'UnaryExpression':
-      return isConstantExpression(node.argument);
+      // `delete` has a side effect on every evaluation
+      return node.operator !== 'delete' && isConstantExpression(node.argument);
     case 'BinaryExpression':
     case 'LogicalExpression':
       return (
@@ -61,7 +65,8 @@ function getCallbackValueNode(
 function isConstantCallback(
   func: ArrowFunctionExpression | FunctionExpression
 ): boolean {
-  if (func.params.length !== 0) {
+  // Async and generator functions return a new Promise/iterator per call
+  if (func.params.length !== 0 || func.async || func.generator) {
     return false;
   }
   const valueNode = getCallbackValueNode(func);
