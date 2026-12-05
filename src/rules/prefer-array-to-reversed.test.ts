@@ -43,7 +43,18 @@ ruleTester.run(
 
       // reversing other results
       'const filtered = arr.filter(x => x > 0).reverse();',
-      'const mapped = arr.map(x => x * 2).reverse();'
+      'const mapped = arr.map(x => x * 2).reverse();',
+
+      // spreading non-array iterables
+      'const reversed = [...new Set([1, 2, 3])].reverse();',
+      'const reversed = [...new Set(arr)].reverse();',
+      'const reversed = [...new Map()].reverse();',
+      'const seen = new Set(); const reversed = [...seen].reverse();',
+      'let seen = new Set(); const reversed = [...seen].reverse();',
+      'const entries = new Map(); const reversed = [...entries].reverse();',
+      'const reversed = [...items.entries()].reverse();',
+      'const reversed = [...items.keys()].reverse();',
+      'const reversed = [...items.values()].reverse();'
     ],
 
     invalid: [
@@ -214,6 +225,18 @@ ruleTester.run(
         code: 'const reversed = obj.arr?.concat().reverse();',
         output: 'const reversed = obj.arr?.toReversed();',
         errors: [{messageId: 'preferToReversed', data: {array: 'obj.arr'}}]
+      },
+
+      // Object.entries() returns an array
+      {
+        code: 'const reversed = [...Object.entries(obj)].reverse();',
+        output: 'const reversed = Object.entries(obj).toReversed();',
+        errors: [
+          {
+            messageId: 'preferToReversed',
+            data: {array: 'Object.entries(obj)'}
+          }
+        ]
       }
     ]
   }
@@ -241,7 +264,11 @@ typedRuleTester.run('prefer-array-to-reversed (typed)', preferArrayToReversed, {
         declare const iter: Iterable<number>;
         const reversed = [...iter].reverse();
       `
-    }
+    },
+    // Generic iterable parameter
+    'function reverseItems<T>(items: Iterable<T>) { return [...items].reverse(); }',
+    // Map iterator spread
+    'function reverseItems(items: Map<string, number>) { return [...items.entries()].reverse(); }'
   ],
 
   invalid: [
