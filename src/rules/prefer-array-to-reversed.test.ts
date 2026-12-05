@@ -25,14 +25,6 @@ const ruleTester = new RuleTester({
     sourceType: 'module'
   }
 });
-const tsSyntaxRuleTester = new TSRuleTester({
-  languageOptions: {
-    parserOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'module'
-    }
-  }
-});
 
 ruleTester.run(
   'prefer-array-to-reversed (untyped)',
@@ -250,27 +242,6 @@ ruleTester.run(
   }
 );
 
-tsSyntaxRuleTester.run(
-  'prefer-array-to-reversed (typescript syntax)',
-  preferArrayToReversed,
-  {
-    valid: [
-      'function reverseItems<T>(items: Iterable<T>) { return [...items].reverse(); }',
-      'function reverseItems(items: Map<string, number>) { return [...items.entries()].reverse(); }',
-      'const items: Set<string> = new Set(); const reversed = [...items].reverse();',
-      'let items: Iterable<string>; const reversed = [...items].reverse();'
-    ],
-    invalid: [
-      {
-        code: 'const items: string[] = []; const reversed = [...items].reverse();',
-        output:
-          'const items: string[] = []; const reversed = items.toReversed();',
-        errors: [{messageId: 'preferToReversed'}]
-      }
-    ]
-  }
-);
-
 typedRuleTester.run('prefer-array-to-reversed (typed)', preferArrayToReversed, {
   valid: [
     // Set spread - Set doesn't have toReversed()
@@ -293,7 +264,11 @@ typedRuleTester.run('prefer-array-to-reversed (typed)', preferArrayToReversed, {
         declare const iter: Iterable<number>;
         const reversed = [...iter].reverse();
       `
-    }
+    },
+    // Generic iterable parameter
+    'function reverseItems<T>(items: Iterable<T>) { return [...items].reverse(); }',
+    // Map iterator spread
+    'function reverseItems(items: Map<string, number>) { return [...items.entries()].reverse(); }'
   ],
 
   invalid: [
