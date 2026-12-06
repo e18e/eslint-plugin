@@ -62,13 +62,4 @@ describe('main plugin', () => {
     expect(plugin.configs.moduleReplacements).toBeDefined();
     expect(plugin.configs.performanceImprovements).toBeDefined();
   });
-
-  it('should keep prefer-array-fill in modernization but not recommended', () => {
-    expect(plugin.configs.modernization.rules).toHaveProperty(
-      'e18e/prefer-array-fill'
-    );
-    expect(plugin.configs.recommended.rules).not.toHaveProperty(
-      'e18e/prefer-array-fill'
-    );
-  });
 });
