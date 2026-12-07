@@ -64,7 +64,7 @@
   },
   "dependencies": {
     "empathic": "^2.1.0",
-    "module-replacements": "^3.4.0",
+    "module-replacements": "^3.5.0",
     "verkit": "^0.5.0"
   },
   "allowScripts": {
