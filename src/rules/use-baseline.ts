@@ -133,35 +133,39 @@ export const useBaseline: TSESLint.RuleModule<
 
     const sourceCode = context.sourceCode;
 
-    return {
-      Program() {
-        const featureMap = detector.detectFeaturesForSource(
-          sourceCode.text,
-          detectOptions
-        );
+    const check = (): void => {
+      const featureMap = detector.detectFeaturesForSource(
+        sourceCode.text,
+        detectOptions
+      );
 
-        for (const features of featureMap.values()) {
-          for (const feature of features) {
-            if (isWithinTarget(detector, feature.id, target)) {
-              continue;
-            }
+      for (const features of featureMap.values()) {
+        for (const feature of features) {
+          if (isWithinTarget(detector, feature.id, target)) {
+            continue;
+          }
 
-            for (const [start, end] of feature.ranges) {
-              context.report({
-                loc: {
-                  start: sourceCode.getLocFromIndex(start),
-                  end: sourceCode.getLocFromIndex(end)
-                },
-                messageId: 'unsupported',
-                data: {
-                  feature: feature.id,
-                  target: String(target)
-                }
-              });
-            }
+          for (const [start, end] of feature.ranges) {
+            context.report({
+              loc: {
+                start: sourceCode.getLocFromIndex(start),
+                end: sourceCode.getLocFromIndex(end)
+              },
+              messageId: 'unsupported',
+              data: {
+                feature: feature.id,
+                target: String(target)
+              }
+            });
           }
         }
       }
+    };
+
+    return {
+      Program: check,
+      // The root node of a CSS file linted with `@eslint/css`
+      StyleSheet: check
     };
   }
 };
