@@ -1,9 +1,40 @@
+import {createRequire} from 'node:module';
+import * as path from 'node:path';
 import type {TSESLint} from '@typescript-eslint/utils';
+import type * as BaselineDetector from 'baseline-detector';
+import type * as TS from 'typescript';
+import {tryGetTypedParserServices} from '../utils/typescript.js';
 
-type MessageIds = never;
+type MessageIds = 'unsupported';
+
+type BaselineTarget = number | 'high' | 'low';
 
 export interface UseBaselineOptions {
-  target?: number | 'high' | 'low';
+  target?: BaselineTarget;
+}
+
+function isWithinTarget(
+  detector: typeof BaselineDetector,
+  featureId: string,
+  target: BaselineTarget
+): boolean {
+  const status = detector.baselineStatusOf(featureId);
+
+  // Not in the Baseline data, so we can't judge it
+  if (status === null) {
+    return true;
+  }
+
+  if (typeof target === 'number') {
+    const year = detector.yearOf(featureId);
+    return year !== null && year <= target;
+  }
+
+  if (target === 'low') {
+    return status !== false;
+  }
+
+  return status === 'high';
 }
 
 export const useBaseline: TSESLint.RuleModule<
@@ -39,9 +70,83 @@ export const useBaseline: TSESLint.RuleModule<
         additionalProperties: false
       }
     ],
-    messages: {}
+    messages: {
+      unsupported: '{{feature}} is not available in Baseline {{target}}'
+    }
   },
-  create() {
-    return {};
+  create(context) {
+    const target = context.options[0]?.target;
+
+    if (target === undefined) {
+      return {};
+    }
+
+    const require = createRequire(path.join(context.cwd, 'package.json'));
+    let detector: typeof BaselineDetector;
+
+    try {
+      detector = require('baseline-detector') as typeof BaselineDetector;
+    } catch (err) {
+      throw new Error(
+        `The use-baseline rule requires the "baseline-detector" package. Please install it alongside this plugin.`,
+        {cause: err}
+      );
+    }
+
+    const services = tryGetTypedParserServices(context);
+    const detectOptions: BaselineDetector.DetectSourceOptions = {
+      fileName: context.filename
+    };
+
+    if (services) {
+      let ts: typeof TS | undefined;
+
+      try {
+        ts = require('typescript') as typeof TS;
+      } catch {
+        // Can't load typescript, so detect without types
+      }
+
+      if (ts) {
+        detectOptions.typescriptContext = {
+          ts,
+          program: services.program,
+          checker: services.program.getTypeChecker()
+        };
+      }
+    }
+
+    const sourceCode = context.sourceCode;
+
+    return {
+      Program() {
+        const featureMap = detector.detectFeaturesForSource(
+          sourceCode.text,
+          detectOptions
+        );
+
+        for (const features of featureMap.values()) {
+          for (const feature of features) {
+            if (isWithinTarget(detector, feature.id, target)) {
+              continue;
+            }
+
+            for (const [start, end] of feature.ranges) {
+              context.report({
+                loc: {
+                  start: sourceCode.getLocFromIndex(start),
+                  end: sourceCode.getLocFromIndex(end)
+                },
+                messageId: 'unsupported',
+                data: {
+                  feature: feature.id,
+                  target: String(target)
+                }
+              });
+            }
+          }
+        }
+      }
+    };
   }
 };

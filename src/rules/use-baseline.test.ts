@@ -28,22 +28,120 @@ const ruleTester = new RuleTester({
 
 ruleTester.run('use-baseline (untyped)', useBaseline as never, {
   valid: [
-    'const x = 1;',
-    {code: 'const x = 1;', options: [{}]},
-    {code: 'const x = 1;', options: [{target: 2023}]},
-    {code: 'const x = 1;', options: [{target: 'high'}]},
-    {code: 'const x = 1;', options: [{target: 'low'}]}
+    // no target allows everything
+    'Temporal.Now.instant();',
+    {code: 'Temporal.Now.instant();', options: [{}]},
+
+    // year target
+    {code: 'const x = a ?? b;', options: [{target: 2020}]},
+    {code: 'const x = a ?? b;', options: [{target: 2024}]},
+
+    // status targets
+    {code: 'const x = a ?? b;', options: [{target: 'high'}]},
+    {code: 'const u = new URLPattern();', options: [{target: 'low'}]},
+
+    // unknown to baseline
+    {code: 'foo();', options: [{target: 2015}]}
   ],
-  invalid: []
+  invalid: [
+    {
+      code: 'const x = a ?? b;',
+      options: [{target: 2019}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'nullish-coalescing', target: '2019'},
+          line: 1,
+          column: 11,
+          endLine: 1,
+          endColumn: 17
+        }
+      ]
+    },
+    {
+      code: 'const u = new URLPattern();',
+      options: [{target: 'high'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'urlpattern', target: 'high'},
+          line: 1,
+          column: 15,
+          endLine: 1,
+          endColumn: 25
+        }
+      ]
+    },
+    {
+      code: 'Temporal.Now.instant();',
+      options: [{target: 'low'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'temporal', target: 'low'},
+          line: 1,
+          column: 1,
+          endLine: 1,
+          endColumn: 9
+        }
+      ]
+    },
+    {
+      // not baseline at all, so no year satisfies it
+      code: 'Temporal.Now.instant();',
+      options: [{target: 2099}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'temporal', target: '2099'}
+        }
+      ]
+    },
+    {
+      // every occurrence is reported
+      code: 'const a = x ?? y;\nconst b = z ?? w;',
+      options: [{target: 2019}],
+      errors: [
+        {messageId: 'unsupported', line: 1, column: 11},
+        {messageId: 'unsupported', line: 2, column: 11}
+      ]
+    }
+  ]
 });
 
 typedRuleTester.run('use-baseline (typed)', useBaseline, {
   valid: [
-    'const x: number = 1;',
-    {code: 'const x: number = 1;', options: [{}]},
-    {code: 'const x: number = 1;', options: [{target: 2023}]},
-    {code: 'const x: number = 1;', options: [{target: 'high'}]},
-    {code: 'const x: number = 1;', options: [{target: 'low'}]}
+    'const x: number = a ?? 1;',
+    {code: 'const x: number = a ?? 1;', options: [{target: 2020}]},
+    {code: 'const x: number = a ?? 1;', options: [{target: 'high'}]}
   ],
-  invalid: []
+  invalid: [
+    {
+      code: 'declare const a: number | null;\nconst x: number = a ?? 1;',
+      options: [{target: 2019}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'nullish-coalescing', target: '2019'},
+          line: 2,
+          column: 19
+        }
+      ]
+    },
+    {
+      // only detectable with type information
+      code: 'function f(s: Set<number>) {\n  return s.union(s);\n}',
+      options: [{target: 'high'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'set-methods', target: 'high'},
+          line: 2,
+          column: 12,
+          endLine: 2,
+          endColumn: 17
+        }
+      ]
+    }
+  ]
 });
