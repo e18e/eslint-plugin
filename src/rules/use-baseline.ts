@@ -89,10 +89,23 @@ export const useBaseline: TSESLint.RuleModule<
     try {
       detector = require('baseline-detector') as typeof BaselineDetector;
     } catch (err) {
-      throw new Error(
-        `The use-baseline rule requires the "baseline-detector" package. Please install it alongside this plugin.`,
-        {cause: err}
-      );
+      const code = (err as NodeJS.ErrnoException).code;
+
+      if (code === 'MODULE_NOT_FOUND') {
+        throw new Error(
+          `The use-baseline rule requires the "baseline-detector" package. Please install it alongside this plugin.`,
+          {cause: err}
+        );
+      }
+
+      if (code === 'ERR_REQUIRE_ESM') {
+        throw new Error(
+          `The use-baseline rule requires a Node version that supports require(esm) (>=20.19.0 or >=22.12.0).`,
+          {cause: err}
+        );
+      }
+
+      throw err;
     }
 
     const services = tryGetTypedParserServices(context);
