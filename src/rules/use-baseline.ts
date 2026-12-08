@@ -44,7 +44,8 @@ export const useBaseline: TSESLint.RuleModule<
   meta: {
     type: 'problem',
     docs: {
-      description: 'Disallow features newer than the configured Baseline target'
+      description:
+        'Disallow unguarded use of features newer than the configured Baseline target'
     },
     defaultOptions: [{}],
     schema: [
@@ -71,7 +72,8 @@ export const useBaseline: TSESLint.RuleModule<
       }
     ],
     messages: {
-      unsupported: '{{feature}} is not available in Baseline {{target}}'
+      unsupported:
+        '{{feature}} is not available in Baseline {{target}}; guard it with feature detection or provide a fallback'
     }
   },
   create(context) {

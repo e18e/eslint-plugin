@@ -150,7 +150,7 @@ Read more at the
 | [prefer-spread-syntax](./src/rules/prefer-spread-syntax.ts) | Prefer spread syntax over `Array.concat()`, `Array.from()`, `Object.assign({}, ...)`, and `Function.apply()` | ✅ | ✅ | 🔶 |
 | [prefer-url-canparse](./src/rules/prefer-url-canparse.ts) | Prefer `URL.canParse()` over try-catch blocks for URL validation | ✅ | 💡 | ✖️ |
 | [prefer-get-or-insert](./src/rules/prefer-get-or-insert.ts) | Prefer `Map.prototype.getOrInsert()` over reading a map entry with a default and writing it back | ✖️ | ✅ | 🔶 |
-| [use-baseline](./src/rules/use-baseline.ts) | Disallow features newer than the configured Baseline target | ✖️ | ✖️ | 🔶 |
+| [use-baseline](./src/rules/use-baseline.ts) | Disallow unguarded use of features newer than the configured Baseline target | ✖️ | ✖️ | 🔶 |
 
 ### Module replacements
 
