@@ -41,7 +41,7 @@
     "@typescript-eslint/rule-tester": "^8.62.1",
     "@typescript-eslint/typescript-estree": "^8.62.1",
     "@vitest/coverage-v8": "^4.1.9",
-    "baseline-detector": "^1.0.0-pre.0",
+    "baseline-detector": "^1.0.0-pre.1",
     "eslint": "^10.6.0",
     "eslint-plugin-eslint-plugin": "^7.4.1",
     "jsonc-eslint-parser": "^3.1.0",
@@ -52,7 +52,7 @@
     "vitest": "^4.0.14"
   },
   "peerDependencies": {
-    "baseline-detector": "^1.0.0-pre.0",
+    "baseline-detector": "^1.0.0-pre.1",
     "eslint": "^9.0.0 || ^10.0.0",
     "oxlint": "^1.72.0"
   },
