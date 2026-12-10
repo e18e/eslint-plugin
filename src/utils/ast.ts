@@ -355,3 +355,20 @@ export function resolvesToKnownNonArrayCopySource(
     variable.references.every((ref) => !ref.isWrite() || ref.writeExpr === init)
   );
 }
+
+/**
+ * Returns the list of statements held by a statement container (e.g. a block
+ * or switch case), or null if the node doesn't hold a statement list.
+ */
+export function getStatementList(node: TSESTree.Node): TSESTree.Node[] | null {
+  switch (node.type) {
+    case 'Program':
+    case 'BlockStatement':
+    case 'StaticBlock':
+      return node.body;
+    case 'SwitchCase':
+      return node.consequent;
+    default:
+      return null;
+  }
+}
