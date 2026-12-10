@@ -20,6 +20,10 @@ const fixtures: Record<string, FixtureOptions> = {
     rules: {'e18e/prefer-array-to-sorted': 'error'},
     expectedRules: ['prefer-array-to-sorted']
   },
+  'use-baseline.js': {
+    rules: {'e18e/use-baseline': ['error', {target: 2019}]},
+    expectedRules: ['use-baseline']
+  },
   'valid.js': {
     rules: {'e18e/prefer-includes': 'error'},
     expectedRules: []
