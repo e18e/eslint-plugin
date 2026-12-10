@@ -1,4 +1,5 @@
 import {RuleTester} from 'eslint';
+import css from '@eslint/css';
 import {RuleTester as TSRuleTester} from '@typescript-eslint/rule-tester';
 import {useBaseline} from './use-baseline.js';
 import * as path from 'node:path';
@@ -139,6 +140,74 @@ typedRuleTester.run('use-baseline (typed)', useBaseline, {
           line: 2,
           column: 12,
           endLine: 2,
+          endColumn: 17
+        }
+      ]
+    }
+  ]
+});
+
+const cssRuleTester = new RuleTester({
+  plugins: {css},
+  language: 'css/css'
+});
+
+cssRuleTester.run('use-baseline (css)', useBaseline as never, {
+  valid: [
+    // no target allows everything
+    {code: 'a { text-wrap: balance; }', filename: 'test.css'},
+    {
+      code: 'a { color: red; }',
+      filename: 'test.css',
+      options: [{target: 2019}]
+    },
+    {
+      code: 'a { text-wrap: balance; }',
+      filename: 'test.css',
+      options: [{target: 2024}]
+    },
+    // guarded by feature detection
+    {
+      code: '@supports (text-wrap: balance) { a { text-wrap: balance; } }',
+      filename: 'test.css',
+      options: [{target: 2023}]
+    }
+  ],
+  invalid: [
+    {
+      code: 'a { text-wrap: balance; }',
+      filename: 'test.css',
+      options: [{target: 2023}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'text-wrap', target: '2023'},
+          line: 1,
+          column: 5,
+          endLine: 1,
+          endColumn: 14
+        },
+        {
+          messageId: 'unsupported',
+          data: {feature: 'text-wrap-balance', target: '2023'},
+          line: 1,
+          column: 16,
+          endLine: 1,
+          endColumn: 23
+        }
+      ]
+    },
+    {
+      code: '.a { anchor-name: --a; }',
+      filename: 'test.css',
+      options: [{target: 'high'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'anchor-positioning', target: 'high'},
+          line: 1,
+          column: 6,
+          endLine: 1,
           endColumn: 17
         }
       ]
