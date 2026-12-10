@@ -2,28 +2,13 @@ import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
 import {
   getArrayFromCopyPattern,
   formatArguments,
+  getStatementList,
   needsParensForPropertyAccess,
   resolvesToKnownNonArrayCopySource
 } from '../utils/ast.js';
 import {isArrayType} from '../utils/typescript.js';
 
 type MessageIds = 'preferToSpliced';
-
-function getSiblingStatements(
-  node: TSESTree.Node
-): readonly TSESTree.Node[] | null {
-  const parent = node.parent;
-  switch (parent?.type) {
-    case 'Program':
-    case 'BlockStatement':
-    case 'StaticBlock':
-      return parent.body;
-    case 'SwitchCase':
-      return parent.consequent;
-    default:
-      return null;
-  }
-}
 
 export const preferArrayToSpliced: TSESLint.RuleModule<MessageIds, []> = {
   meta: {
@@ -63,7 +48,7 @@ export const preferArrayToSpliced: TSESLint.RuleModule<MessageIds, []> = {
         }
 
         const statement = node.parent as TSESTree.ExpressionStatement;
-        const siblings = getSiblingStatements(statement);
+        const siblings = getStatementList(statement.parent);
         if (!siblings) {
           return;
         }

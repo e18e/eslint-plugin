@@ -1,6 +1,7 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
 import type ts from 'typescript';
 import {tryGetTypedParserServices} from '../utils/typescript.js';
+import {getStatementList} from '../utils/ast.js';
 
 type MessageIds = 'preferGetOrInsert';
 type Context = Readonly<TSESLint.RuleContext<MessageIds, []>>;
@@ -142,19 +143,6 @@ function buildReplacement(
   const key = sourceCode.getText(pattern.key);
   const fallback = sourceCode.getText(pattern.fallback);
   return `${object}.getOrInsert(${key}, ${fallback})`;
-}
-
-function getStatementList(node: TSESTree.Node): TSESTree.Node[] | null {
-  switch (node.type) {
-    case 'Program':
-    case 'BlockStatement':
-    case 'StaticBlock':
-      return node.body;
-    case 'SwitchCase':
-      return node.consequent;
-    default:
-      return null;
-  }
 }
 
 function visitAssignment(
