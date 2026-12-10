@@ -34,13 +34,15 @@ export const preferStaticRegex: Rule.RuleModule = {
     type: 'suggestion',
     docs: {
       description:
-        'Prefer defining regular expressions at module scope to avoid re-compilation on every function call',
+        'Prefer defining regular expressions at module scope to avoid recreating them on every function call',
       recommended: true
     },
     schema: [],
     messages: {
       preferStatic:
-        'Move this regular expression to module scope to avoid re-compilation on every call.'
+        'Move this regular expression to module scope to avoid creating a new RegExp object on every call.',
+      preferStaticNewRegExp:
+        'Move this RegExp to module scope to avoid rebuilding it from the pattern string on every call.'
     }
   },
   create(context) {
@@ -56,7 +58,7 @@ export const preferStaticRegex: Rule.RuleModule = {
         node: NewExpression & Rule.NodeParentExtension
       ) {
         if (isStaticNewRegExp(node)) {
-          context.report({node, messageId: 'preferStatic'});
+          context.report({node, messageId: 'preferStaticNewRegExp'});
         }
       }
     };
