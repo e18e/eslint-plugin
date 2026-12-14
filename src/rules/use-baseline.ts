@@ -7,7 +7,9 @@ import {tryGetTypedParserServices} from '../utils/typescript.js';
 
 type MessageIds = 'unsupported';
 
-type BaselineTarget = number | 'high' | 'low';
+type BaselineStatusAlias = 'widely-available' | 'newly-available';
+
+type BaselineTarget = number | 'high' | 'low' | BaselineStatusAlias;
 
 export interface UseBaselineOptions {
   target?: BaselineTarget;
@@ -30,7 +32,7 @@ function isWithinTarget(
     return year !== null && year <= target;
   }
 
-  if (target === 'low') {
+  if (target === 'low' || target === 'newly-available') {
     return status !== false;
   }
 
@@ -54,7 +56,7 @@ export const useBaseline: TSESLint.RuleModule<
         properties: {
           target: {
             description:
-              'Baseline target: a year, "high" (widely available) or "low" (newly available). Omit to allow all features',
+              'Baseline target: a year, "high"/"widely-available" or "low"/"newly-available". Omit to allow all features',
             oneOf: [
               {
                 description: 'Baseline year',
@@ -63,7 +65,7 @@ export const useBaseline: TSESLint.RuleModule<
               {
                 description: 'Baseline status',
                 type: 'string',
-                enum: ['high', 'low']
+                enum: ['high', 'low', 'widely-available', 'newly-available']
               }
             ]
           }

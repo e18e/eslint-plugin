@@ -41,6 +41,13 @@ ruleTester.run('use-baseline (untyped)', useBaseline as never, {
     {code: 'const x = a ?? b;', options: [{target: 'high'}]},
     {code: 'const u = new URLPattern();', options: [{target: 'low'}]},
 
+    // status alias targets
+    {code: 'const x = a ?? b;', options: [{target: 'widely-available'}]},
+    {
+      code: 'const u = new URLPattern();',
+      options: [{target: 'newly-available'}]
+    },
+
     // unknown to baseline
     {code: 'foo();', options: [{target: 2015}]}
   ],
@@ -80,6 +87,34 @@ ruleTester.run('use-baseline (untyped)', useBaseline as never, {
         {
           messageId: 'unsupported',
           data: {feature: 'temporal', target: 'low'},
+          line: 1,
+          column: 1,
+          endLine: 1,
+          endColumn: 9
+        }
+      ]
+    },
+    {
+      code: 'const u = new URLPattern();',
+      options: [{target: 'widely-available'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'urlpattern', target: 'widely-available'},
+          line: 1,
+          column: 15,
+          endLine: 1,
+          endColumn: 25
+        }
+      ]
+    },
+    {
+      code: 'Temporal.Now.instant();',
+      options: [{target: 'newly-available'}],
+      errors: [
+        {
+          messageId: 'unsupported',
+          data: {feature: 'temporal', target: 'newly-available'},
           line: 1,
           column: 1,
           endLine: 1,
