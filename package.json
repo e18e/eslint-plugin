@@ -38,6 +38,7 @@
     "@eslint/css": "^2.0.1",
     "@eslint/js": "^10.0.1",
     "@eslint/json": "^2.0.1",
+    "@humanwhocodes/momoa": "^3.3.15",
     "@types/node": "^26.1.0",
     "@typescript-eslint/rule-tester": "^8.62.1",
     "@typescript-eslint/typescript-estree": "^8.62.1",
