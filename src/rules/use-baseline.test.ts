@@ -275,9 +275,10 @@ const tsconfigTests = {
       options: [{target: 2020}],
       errors: [
         {
-          messageId: 'tsconfigTargetTooNew',
+          messageId: 'configTargetTooNew',
           data: {
-            tsTarget: 'es2022',
+            config: 'tsconfig',
+            configTarget: 'es2022',
             target: '2020',
             suggestion: 'es2021',
             baseline: '2023'
@@ -296,8 +297,13 @@ const tsconfigTests = {
       options: [{target: 'low'}],
       errors: [
         {
-          messageId: 'tsconfigTargetTooNewFixed',
-          data: {tsTarget: 'esnext', target: 'low', suggestion: 'es2025'}
+          messageId: 'configTargetTooNewFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'esnext',
+            target: 'low',
+            suggestion: 'es2025'
+          }
         }
       ]
     },
@@ -307,9 +313,10 @@ const tsconfigTests = {
       options: [{target: 2020}],
       errors: [
         {
-          messageId: 'tsconfigTargetTooOld',
+          messageId: 'configTargetTooOld',
           data: {
-            tsTarget: 'es2017',
+            config: 'tsconfig',
+            configTarget: 'es2017',
             target: '2020',
             suggestion: 'es2021',
             baseline: '2017'
@@ -324,8 +331,13 @@ const tsconfigTests = {
       options: [{target: 2020}],
       errors: [
         {
-          messageId: 'tsconfigTargetTooOldFixed',
-          data: {tsTarget: 'es2020', target: '2020', suggestion: 'es2021'}
+          messageId: 'configTargetTooOldFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es2020',
+            target: '2020',
+            suggestion: 'es2021'
+          }
         }
       ]
     },
@@ -336,8 +348,13 @@ const tsconfigTests = {
       options: [{target: 'high'}],
       errors: [
         {
-          messageId: 'tsconfigTargetTooOldFixed',
-          data: {tsTarget: 'es5', target: 'high', suggestion: 'es2025'}
+          messageId: 'configTargetTooOldFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es5',
+            target: 'high',
+            suggestion: 'es2025'
+          }
         }
       ]
     }

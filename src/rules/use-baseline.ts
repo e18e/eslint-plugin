@@ -10,10 +10,13 @@ import {tryGetTypedParserServices} from '../utils/typescript.js';
 
 type MessageIds =
   | 'unsupported'
-  | 'tsconfigTargetTooNew'
-  | 'tsconfigTargetTooNewFixed'
-  | 'tsconfigTargetTooOld'
-  | 'tsconfigTargetTooOldFixed';
+  | 'configTargetTooNew'
+  | 'configTargetTooNewFixed'
+  | 'configTargetTooOld'
+  | 'configTargetTooOldFixed';
+
+// The config file an ECMAScript target was set in
+type ConfigKind = 'tsconfig';
 
 type BaselineTarget = number | 'high' | 'low';
 
@@ -47,33 +50,39 @@ function isWithinTarget(
   return target === 'low' || status === 'high';
 }
 
-function checkTSConfigTarget(
+/**
+ * Checks an ECMAScript target (e.g. `es2020`) set in a config file against
+ * the Baseline target
+ */
+function checkConfigTarget(
   context: Context,
   detector: typeof BaselineDetector,
   target: BaselineTarget,
+  config: ConfigKind,
   node: unknown,
-  tsTarget: string
+  configTarget: string
 ): void {
   const status =
-    detector.detectBaselineTargetForTSConfigTarget(tsTarget)?.status ?? null;
-  const year = detector.detectBaselineYearForTSConfigTarget(tsTarget);
+    detector.detectBaselineTargetForTSConfigTarget(configTarget)?.status ??
+    null;
+  const year = detector.detectBaselineYearForTSConfigTarget(configTarget);
 
-  // Unknown tsconfig target, so we can't judge it
+  // Unknown target, so we can't judge it
   if (status === null) {
     return;
   }
 
-  // The newest tsconfig target within the Baseline target
+  // The newest target within the Baseline target
   const suggestion =
     typeof target === 'number'
       ? detector.detectTSConfigTargetForBaselineYear(target)
       : detector.detectTSConfigTargetForBaselineStatus(target);
 
-  if (suggestion === null || suggestion === tsTarget.toLowerCase()) {
+  if (suggestion === null || suggestion === configTarget.toLowerCase()) {
     return;
   }
 
-  const data = {tsTarget, target: String(target), suggestion};
+  const data = {config, configTarget, target: String(target), suggestion};
 
   if (isWithinTarget(status, year, target)) {
     // es3/es5 predate Baseline so have no year to lower to, and an older
@@ -83,15 +92,13 @@ function checkTSConfigTarget(
 
     context.report({
       node: node as TSESTree.Node,
-      messageId: canLower
-        ? 'tsconfigTargetTooOld'
-        : 'tsconfigTargetTooOldFixed',
+      messageId: canLower ? 'configTargetTooOld' : 'configTargetTooOldFixed',
       data: {...data, baseline: year}
     });
     return;
   }
 
-  // The Baseline target which would allow the tsconfig target, if any
+  // The Baseline target which would allow the config target, if any
   let baseline: number | string | null = null;
 
   if (status !== false) {
@@ -101,7 +108,7 @@ function checkTSConfigTarget(
   context.report({
     node: node as TSESTree.Node,
     messageId:
-      baseline === null ? 'tsconfigTargetTooNewFixed' : 'tsconfigTargetTooNew',
+      baseline === null ? 'configTargetTooNewFixed' : 'configTargetTooNew',
     data: {...data, baseline}
   });
 }
@@ -134,10 +141,11 @@ function createTSConfigListener(
           option.name.value === 'target' &&
           option.value.type === 'String'
         ) {
-          checkTSConfigTarget(
+          checkConfigTarget(
             context,
             detector,
             target,
+            'tsconfig',
             option.value,
             option.value.value
           );
@@ -165,10 +173,11 @@ function createTSConfigListener(
           prop.value.type === 'JSONLiteral' &&
           typeof prop.value.value === 'string'
         ) {
-          checkTSConfigTarget(
+          checkConfigTarget(
             context,
             detector,
             target,
+            'tsconfig',
             prop.value,
             prop.value.value
           );
@@ -215,14 +224,14 @@ export const useBaseline: TSESLint.RuleModule<
     messages: {
       unsupported:
         '{{feature}} is not available in Baseline {{target}}; guard it with feature detection or provide a fallback',
-      tsconfigTargetTooNew:
-        'tsconfig target "{{tsTarget}}" is not available in Baseline {{target}}; use "{{suggestion}}" or raise the Baseline target to {{baseline}}',
-      tsconfigTargetTooNewFixed:
-        'tsconfig target "{{tsTarget}}" is not available in Baseline {{target}}; use "{{suggestion}}"',
-      tsconfigTargetTooOld:
-        'tsconfig target "{{tsTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}" or lower the Baseline target to {{baseline}}',
-      tsconfigTargetTooOldFixed:
-        'tsconfig target "{{tsTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}"'
+      configTargetTooNew:
+        '{{config}} target "{{configTarget}}" is not available in Baseline {{target}}; use "{{suggestion}}" or raise the Baseline target to {{baseline}}',
+      configTargetTooNewFixed:
+        '{{config}} target "{{configTarget}}" is not available in Baseline {{target}}; use "{{suggestion}}"',
+      configTargetTooOld:
+        '{{config}} target "{{configTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}" or lower the Baseline target to {{baseline}}',
+      configTargetTooOldFixed:
+        '{{config}} target "{{configTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}"'
     }
   },
   create(context) {
