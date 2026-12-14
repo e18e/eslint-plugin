@@ -374,3 +374,215 @@ jsoncParserRuleTester.run(
   useBaseline as never,
   tsconfigTests
 );
+
+const tsdownRuleTester = new TSRuleTester();
+
+tsdownRuleTester.run('use-baseline (tsdown)', useBaseline, {
+  valid: [
+    // no target allows everything
+    {
+      code: "export default {target: 'esnext'};",
+      filename: 'tsdown.config.ts'
+    },
+    // matches the Baseline target
+    {
+      code: "export default defineConfig({target: 'es2021'});",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    // browser and runtime targets
+    {
+      code: "export default {target: 'chrome100'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2015}]
+    },
+    {
+      code: "export default {target: ['es2022', 'node20.18']};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    // not ECMAScript targets tsdown accepts
+    {
+      code: "export default {target: 'es5'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 'high'}]
+    },
+    // no transform
+    {
+      code: 'export default {target: false};',
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    // computed configs
+    {
+      code: "export default defineConfig(() => ({target: 'esnext'}));",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    {
+      code: "const target = 'esnext';\nexport default {target};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    // nested target is ignored
+    {
+      code: "export default {css: {target: 'esnext'}};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}]
+    },
+    // not a tsdown config
+    {
+      code: "export default {target: 'esnext'};",
+      filename: 'other.ts',
+      options: [{target: 2020}]
+    }
+  ],
+  invalid: [
+    {
+      code: "export default defineConfig({target: 'es2022'});",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooNew',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es2022',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2023'
+          },
+          line: 1,
+          column: 38,
+          endLine: 1,
+          endColumn: 46
+        }
+      ]
+    },
+    {
+      code: "export default {target: 'esnext'};",
+      filename: 'tsdown.config.mts',
+      options: [{target: 'low'}],
+      errors: [
+        {
+          messageId: 'configTargetTooNewFixed',
+          data: {
+            config: 'tsdown',
+            configTarget: 'esnext',
+            target: 'low',
+            suggestion: 'es2025'
+          }
+        }
+      ]
+    },
+    {
+      code: "export default {'target': 'es2017'} satisfies UserConfig;",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooOld',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es2017',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
+    // es2015 is the oldest tsdown target, and is outside Baseline 2016
+    {
+      code: "export default {target: 'es2020'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2016}],
+      errors: [
+        {
+          messageId: 'configTargetUnavailable',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es2020',
+            target: '2016',
+            suggestion: 'es2015',
+            baseline: '2020'
+          }
+        }
+      ]
+    },
+    {
+      code: "export default {target: 'es2015'};",
+      filename: 'tsdown.config.mjs',
+      options: [{target: 2016}],
+      errors: [
+        {
+          messageId: 'configTargetUnavailable',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es2015',
+            target: '2016',
+            suggestion: 'es2015',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
+    // esnext isn't in Baseline, so raise to what the minimum needs
+    {
+      code: "export default {target: 'esnext'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2016}],
+      errors: [
+        {
+          messageId: 'configTargetUnavailable',
+          data: {
+            config: 'tsdown',
+            configTarget: 'esnext',
+            target: '2016',
+            suggestion: 'es2015',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
+    // every config is checked
+    {
+      code: "export default defineConfig([{target: 'es2022'}, {target: 'es2017'}]);",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}],
+      errors: [
+        {messageId: 'configTargetTooNew', column: 39},
+        {messageId: 'configTargetTooOld', column: 59}
+      ]
+    },
+    // the oldest of several ECMAScript targets is effective
+    {
+      code: "export default {target: ['es2022', 'es2017']};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooOld',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es2017',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2017'
+          },
+          column: 36
+        }
+      ]
+    },
+    // features are still detected
+    {
+      code: "const x = a ?? b;\nexport default {target: 'es2022'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2019}],
+      errors: [
+        {messageId: 'unsupported', line: 1},
+        {messageId: 'configTargetTooNew', line: 2}
+      ]
+    }
+  ]
+});

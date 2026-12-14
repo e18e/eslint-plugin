@@ -13,10 +13,11 @@ type MessageIds =
   | 'configTargetTooNew'
   | 'configTargetTooNewFixed'
   | 'configTargetTooOld'
-  | 'configTargetTooOldFixed';
+  | 'configTargetTooOldFixed'
+  | 'configTargetUnavailable';
 
 // The config file an ECMAScript target was set in
-type ConfigKind = 'tsconfig';
+type ConfigKind = 'tsconfig' | 'tsdown';
 
 type BaselineTarget = number | 'widely available' | 'newly available';
 
@@ -27,6 +28,10 @@ export interface UseBaselineOptions {
 type Context = Readonly<TSESLint.RuleContext<MessageIds, [UseBaselineOptions]>>;
 
 const tsconfigLikePath = /(^|[/\\])tsconfig(\.[^/\\]+)?\.json$/;
+const tsdownConfigPath = /(^|[/\\])tsdown\.config\.[cm]?[jt]s$/;
+
+// The ECMAScript targets tsdown accepts
+const tsdownESTarget = /^(es20\d{2}|esnext)$/i;
 
 function isWithinTarget(
   status: BaselineStatus | null,
@@ -73,18 +78,51 @@ function checkConfigTarget(
   }
 
   // The newest target within the Baseline target
-  const suggestion =
+  let suggestion =
     typeof target === 'number'
       ? detector.detectTSConfigTargetForBaselineYear(target)
       : detector.detectTSConfigTargetForBaselineStatus(
           target === 'widely available' ? 'high' : 'low'
         );
 
-  if (suggestion === null || suggestion === configTarget.toLowerCase()) {
+  // tsdown's oldest ECMAScript target is es2015
+  if (
+    config === 'tsdown' &&
+    suggestion !== null &&
+    !tsdownESTarget.test(suggestion)
+  ) {
+    suggestion = 'es2015';
+  }
+
+  if (suggestion === null) {
     return;
   }
 
   const data = {config, configTarget, target: String(target), suggestion};
+  const suggestionYear =
+    detector.detectBaselineYearForTSConfigTarget(suggestion);
+
+  // Even the oldest target is outside the Baseline target (e.g. tsdown's
+  // es2015 in Baseline 2016), so only raising the Baseline target helps
+  if (
+    !isWithinTarget(
+      detector.detectBaselineTargetForTSConfigTarget(suggestion)?.status ??
+        null,
+      suggestionYear,
+      target
+    )
+  ) {
+    context.report({
+      node: node as TSESTree.Node,
+      messageId: 'configTargetUnavailable',
+      data: {...data, baseline: status === false ? suggestionYear : year}
+    });
+    return;
+  }
+
+  if (suggestion === configTarget.toLowerCase()) {
+    return;
+  }
 
   if (isWithinTarget(status, year, target)) {
     // es3/es5 predate Baseline so have no year to lower to, and an older
@@ -113,6 +151,158 @@ function checkConfigTarget(
       baseline === null ? 'configTargetTooNewFixed' : 'configTargetTooNew',
     data: {...data, baseline}
   });
+}
+
+/**
+ * Unwraps TS-only wrappers, e.g. `{...} satisfies UserConfig`
+ */
+function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
+  while (
+    node.type === 'TSSatisfiesExpression' ||
+    node.type === 'TSAsExpression' ||
+    node.type === 'TSNonNullExpression'
+  ) {
+    node = node.expression;
+  }
+  return node;
+}
+
+/**
+ * Collects the literal config objects of a tsdown config's default export:
+ * `{...}`, `[{...}]`, `defineConfig({...})` and `defineConfig([{...}])`.
+ * Anything computed (e.g. function configs) is skipped
+ */
+function getTsdownConfigObjects(
+  node: TSESTree.Node
+): TSESTree.ObjectExpression[] {
+  node = unwrapExpression(node);
+
+  if (
+    node.type === 'CallExpression' &&
+    node.callee.type === 'Identifier' &&
+    node.callee.name === 'defineConfig' &&
+    node.arguments[0] !== undefined
+  ) {
+    node = unwrapExpression(node.arguments[0]);
+  }
+
+  if (node.type === 'ObjectExpression') {
+    return [node];
+  }
+
+  const objects: TSESTree.ObjectExpression[] = [];
+
+  if (node.type === 'ArrayExpression') {
+    for (const element of node.elements) {
+      if (element !== null) {
+        const unwrapped = unwrapExpression(element);
+        if (unwrapped.type === 'ObjectExpression') {
+          objects.push(unwrapped);
+        }
+      }
+    }
+  }
+
+  return objects;
+}
+
+/**
+ * Gets the string literal of an ECMAScript tsdown target, or null for
+ * anything else (e.g. `chrome100`, `node20.18` or a computed value)
+ */
+function getTsdownESTarget(node: TSESTree.Node): TSESTree.StringLiteral | null {
+  node = unwrapExpression(node);
+
+  if (
+    node.type === 'Literal' &&
+    typeof node.value === 'string' &&
+    tsdownESTarget.test(node.value)
+  ) {
+    return node;
+  }
+
+  return null;
+}
+
+/**
+ * Gets the effective ECMAScript target of a tsdown `target` value, or null
+ * if it can't be judged
+ */
+function getEffectiveTsdownTarget(
+  node: TSESTree.Node
+): TSESTree.StringLiteral | null {
+  node = unwrapExpression(node);
+
+  if (node.type !== 'ArrayExpression') {
+    return getTsdownESTarget(node);
+  }
+
+  // tsdown lowers to satisfy every entry, so the oldest one is effective. A
+  // browser or runtime entry makes the effective target unknowable.
+  let oldest: TSESTree.StringLiteral | null = null;
+
+  for (const element of node.elements) {
+    const entry =
+      element !== null && element.type !== 'SpreadElement'
+        ? getTsdownESTarget(element)
+        : null;
+
+    if (entry === null) {
+      return null;
+    }
+
+    // es20xx sort lexically, and `esnext` sorts after them
+    if (
+      oldest === null ||
+      entry.value.toLowerCase() < oldest.value.toLowerCase()
+    ) {
+      oldest = entry;
+    }
+  }
+
+  return oldest;
+}
+
+/**
+ * Creates a listener which checks the top level `target` of each config in
+ * a tsdown config against the Baseline target
+ */
+function createTsdownConfigListener(
+  context: Context,
+  detector: typeof BaselineDetector,
+  target: BaselineTarget
+): TSESLint.RuleListener {
+  return {
+    ExportDefaultDeclaration: (node) => {
+      for (const config of getTsdownConfigObjects(node.declaration)) {
+        for (const prop of config.properties) {
+          if (
+            prop.type !== 'Property' ||
+            prop.computed ||
+            !(
+              (prop.key.type === 'Identifier' && prop.key.name === 'target') ||
+              (prop.key.type === 'Literal' && prop.key.value === 'target')
+            )
+          ) {
+            continue;
+          }
+
+          const literal = getEffectiveTsdownTarget(prop.value);
+
+          if (literal !== null) {
+            checkConfigTarget(
+              context,
+              detector,
+              target,
+              'tsdown',
+              literal,
+              literal.value
+            );
+          }
+        }
+      }
+    }
+  };
 }
 
 /**
@@ -233,7 +423,9 @@ export const useBaseline: TSESLint.RuleModule<
       configTargetTooOld:
         '{{config}} target "{{configTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}" or lower the Baseline target to {{baseline}}',
       configTargetTooOldFixed:
-        '{{config}} target "{{configTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}"'
+        '{{config}} target "{{configTarget}}" is older than Baseline {{target}} allows; raise it to "{{suggestion}}"',
+      configTargetUnavailable:
+        '{{config}} target "{{configTarget}}" is not available in Baseline {{target}}, and the minimum {{config}} target is "{{suggestion}}". Raise the Baseline target to {{baseline}}'
     }
   },
   create(context) {
@@ -331,6 +523,15 @@ export const useBaseline: TSESLint.RuleModule<
         }
       }
     };
+
+    // A tsdown config is still source, so its features are detected too
+    if (tsdownConfigPath.test(context.filename)) {
+      return {
+        Program: check,
+        StyleSheet: check,
+        ...createTsdownConfigListener(context, detector, target)
+      };
+    }
 
     return {
       Program: check,
