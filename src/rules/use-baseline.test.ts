@@ -1,5 +1,7 @@
 import {RuleTester} from 'eslint';
 import css from '@eslint/css';
+import eslintJson from '@eslint/json';
+import * as jsonParser from 'jsonc-eslint-parser';
 import {RuleTester as TSRuleTester} from '@typescript-eslint/rule-tester';
 import {useBaseline} from './use-baseline.js';
 import * as path from 'node:path';
@@ -217,3 +219,158 @@ cssRuleTester.run('use-baseline (css)', useBaseline as never, {
     }
   ]
 });
+
+const jsonRuleTester = new RuleTester({
+  files: ['**/*.json'],
+  language: 'json/jsonc',
+  plugins: {json: eslintJson}
+});
+const jsoncParserRuleTester = new RuleTester({
+  languageOptions: {parser: jsonParser}
+});
+
+const tsconfigTests = {
+  valid: [
+    // no target allows everything
+    {
+      code: '{"compilerOptions": {"target": "esnext"}}',
+      filename: 'tsconfig.json'
+    },
+    // matches the Baseline target
+    {
+      code: '{"compilerOptions": {"target": "es5"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2016}]
+    },
+    {
+      code: '{"compilerOptions": {"target": "ES2021"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2020}]
+    },
+    {
+      code: '{"compilerOptions": {"target": "es2025"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 'widely available'}]
+    },
+    // unknown tsconfig target
+    {
+      code: '{"compilerOptions": {"target": "nope"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2015}]
+    },
+    // nested target is ignored
+    {
+      code: '{"foo": {"compilerOptions": {"target": "esnext"}}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2020}]
+    },
+    // not a tsconfig
+    {
+      code: '{"compilerOptions": {"target": "esnext"}}',
+      filename: 'other.json',
+      options: [{target: 2020}]
+    }
+  ],
+  invalid: [
+    {
+      code: '{"compilerOptions": {"target": "es2022"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooNew',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es2022',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2023'
+          },
+          line: 1,
+          column: 32,
+          endLine: 1,
+          endColumn: 40
+        }
+      ]
+    },
+    // can't raise Baseline to cover a non-Baseline target
+    {
+      code: '{"compilerOptions": {"target": "esnext"}}',
+      filename: 'tsconfig.build.json',
+      options: [{target: 'newly available'}],
+      errors: [
+        {
+          messageId: 'configTargetTooNewFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'esnext',
+            target: 'newly available',
+            suggestion: 'es2025'
+          }
+        }
+      ]
+    },
+    {
+      code: '{"compilerOptions": {"target": "es2017"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooOld',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es2017',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
+    // same Baseline year, so lowering Baseline isn't an option
+    {
+      code: '{"compilerOptions": {"target": "es2020"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooOldFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es2020',
+            target: '2020',
+            suggestion: 'es2021'
+          }
+        }
+      ]
+    },
+    // es5 predates Baseline, so there's no year to lower to
+    {
+      code: '{"compilerOptions": {"target": "es5"}}',
+      filename: 'tsconfig.json',
+      options: [{target: 'widely available'}],
+      errors: [
+        {
+          messageId: 'configTargetTooOldFixed',
+          data: {
+            config: 'tsconfig',
+            configTarget: 'es5',
+            target: 'widely available',
+            suggestion: 'es2025'
+          }
+        }
+      ]
+    }
+  ]
+};
+
+jsonRuleTester.run(
+  'use-baseline (tsconfig, @eslint/json)',
+  useBaseline as never,
+  tsconfigTests
+);
+jsoncParserRuleTester.run(
+  'use-baseline (tsconfig, jsonc-eslint-parser)',
+  useBaseline as never,
+  tsconfigTests
+);
