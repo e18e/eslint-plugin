@@ -18,7 +18,7 @@ type MessageIds =
 // The config file an ECMAScript target was set in
 type ConfigKind = 'tsconfig';
 
-type BaselineTarget = number | 'high' | 'low';
+type BaselineTarget = number | 'widely available' | 'newly available';
 
 export interface UseBaselineOptions {
   target?: BaselineTarget;
@@ -47,7 +47,7 @@ function isWithinTarget(
     return year === null || year <= target;
   }
 
-  return target === 'low' || status === 'high';
+  return target === 'newly available' || status === 'high';
 }
 
 /**
@@ -76,7 +76,9 @@ function checkConfigTarget(
   const suggestion =
     typeof target === 'number'
       ? detector.detectTSConfigTargetForBaselineYear(target)
-      : detector.detectTSConfigTargetForBaselineStatus(target);
+      : detector.detectTSConfigTargetForBaselineStatus(
+          target === 'widely available' ? 'high' : 'low'
+        );
 
   if (suggestion === null || suggestion === configTarget.toLowerCase()) {
     return;
@@ -102,7 +104,7 @@ function checkConfigTarget(
   let baseline: number | string | null = null;
 
   if (status !== false) {
-    baseline = typeof target === 'number' ? year : 'low';
+    baseline = typeof target === 'number' ? year : 'newly available';
   }
 
   context.report({
@@ -204,7 +206,7 @@ export const useBaseline: TSESLint.RuleModule<
         properties: {
           target: {
             description:
-              'Baseline target: a year, "high" (widely available) or "low" (newly available). Omit to allow all features',
+              'Baseline target: a year, "widely available" or "newly available". Omit to allow all features',
             oneOf: [
               {
                 description: 'Baseline year',
@@ -213,7 +215,7 @@ export const useBaseline: TSESLint.RuleModule<
               {
                 description: 'Baseline status',
                 type: 'string',
-                enum: ['high', 'low']
+                enum: ['widely available', 'newly available']
               }
             ]
           }

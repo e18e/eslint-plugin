@@ -40,8 +40,11 @@ ruleTester.run('use-baseline (untyped)', useBaseline as never, {
     {code: 'const x = a ?? b;', options: [{target: 2024}]},
 
     // status targets
-    {code: 'const x = a ?? b;', options: [{target: 'high'}]},
-    {code: 'const u = new URLPattern();', options: [{target: 'low'}]},
+    {code: 'const x = a ?? b;', options: [{target: 'widely available'}]},
+    {
+      code: 'const u = new URLPattern();',
+      options: [{target: 'newly available'}]
+    },
 
     // unknown to baseline
     {code: 'foo();', options: [{target: 2015}]}
@@ -63,11 +66,11 @@ ruleTester.run('use-baseline (untyped)', useBaseline as never, {
     },
     {
       code: 'const u = new URLPattern();',
-      options: [{target: 'high'}],
+      options: [{target: 'widely available'}],
       errors: [
         {
           messageId: 'unsupported',
-          data: {feature: 'urlpattern', target: 'high'},
+          data: {feature: 'urlpattern', target: 'widely available'},
           line: 1,
           column: 15,
           endLine: 1,
@@ -77,11 +80,11 @@ ruleTester.run('use-baseline (untyped)', useBaseline as never, {
     },
     {
       code: 'Temporal.Now.instant();',
-      options: [{target: 'low'}],
+      options: [{target: 'newly available'}],
       errors: [
         {
           messageId: 'unsupported',
-          data: {feature: 'temporal', target: 'low'},
+          data: {feature: 'temporal', target: 'newly available'},
           line: 1,
           column: 1,
           endLine: 1,
@@ -116,7 +119,7 @@ typedRuleTester.run('use-baseline (typed)', useBaseline, {
   valid: [
     'const x: number = a ?? 1;',
     {code: 'const x: number = a ?? 1;', options: [{target: 2020}]},
-    {code: 'const x: number = a ?? 1;', options: [{target: 'high'}]}
+    {code: 'const x: number = a ?? 1;', options: [{target: 'widely available'}]}
   ],
   invalid: [
     {
@@ -134,11 +137,11 @@ typedRuleTester.run('use-baseline (typed)', useBaseline, {
     {
       // only detectable with type information
       code: 'function f(s: Set<number>) {\n  return s.union(s);\n}',
-      options: [{target: 'high'}],
+      options: [{target: 'widely available'}],
       errors: [
         {
           messageId: 'unsupported',
-          data: {feature: 'set-methods', target: 'high'},
+          data: {feature: 'set-methods', target: 'widely available'},
           line: 2,
           column: 12,
           endLine: 2,
@@ -202,11 +205,11 @@ cssRuleTester.run('use-baseline (css)', useBaseline as never, {
     {
       code: '.a { anchor-name: --a; }',
       filename: 'test.css',
-      options: [{target: 'high'}],
+      options: [{target: 'widely available'}],
       errors: [
         {
           messageId: 'unsupported',
-          data: {feature: 'anchor-positioning', target: 'high'},
+          data: {feature: 'anchor-positioning', target: 'widely available'},
           line: 1,
           column: 6,
           endLine: 1,
@@ -247,7 +250,7 @@ const tsconfigTests = {
     {
       code: '{"compilerOptions": {"target": "es2025"}}',
       filename: 'tsconfig.json',
-      options: [{target: 'high'}]
+      options: [{target: 'widely available'}]
     },
     // unknown tsconfig target
     {
@@ -294,14 +297,14 @@ const tsconfigTests = {
     {
       code: '{"compilerOptions": {"target": "esnext"}}',
       filename: 'tsconfig.build.json',
-      options: [{target: 'low'}],
+      options: [{target: 'newly available'}],
       errors: [
         {
           messageId: 'configTargetTooNewFixed',
           data: {
             config: 'tsconfig',
             configTarget: 'esnext',
-            target: 'low',
+            target: 'newly available',
             suggestion: 'es2025'
           }
         }
@@ -345,14 +348,14 @@ const tsconfigTests = {
     {
       code: '{"compilerOptions": {"target": "es5"}}',
       filename: 'tsconfig.json',
-      options: [{target: 'high'}],
+      options: [{target: 'widely available'}],
       errors: [
         {
           messageId: 'configTargetTooOldFixed',
           data: {
             config: 'tsconfig',
             configTarget: 'es5',
-            target: 'high',
+            target: 'widely available',
             suggestion: 'es2025'
           }
         }
