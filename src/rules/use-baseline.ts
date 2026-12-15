@@ -197,7 +197,7 @@ export const useBaseline: TSESLint.RuleModule<
     type: 'problem',
     docs: {
       description:
-        'Disallow unguarded use of features newer than the configured Baseline target'
+        "Disallow unguarded features and bundler targets that don't match the configured Baseline target"
     },
     defaultOptions: [{}],
     schema: [
