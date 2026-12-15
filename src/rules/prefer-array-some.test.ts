@@ -1,10 +1,29 @@
 import {RuleTester} from 'eslint';
+import {RuleTester as TSRuleTester} from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {preferArraySome} from './prefer-array-some.js';
 
 const ruleTester = new RuleTester({
   languageOptions: {
     ecmaVersion: 2022,
     sourceType: 'module'
+  }
+});
+
+const rootDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..'
+);
+const typedRuleTester = new TSRuleTester({
+  languageOptions: {
+    parserOptions: {
+      projectService: {
+        allowDefaultProject: ['*.ts'],
+        defaultProject: './tsconfig.json'
+      },
+      tsconfigRootDir: rootDir
+    }
   }
 });
 
@@ -77,27 +96,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // !arr.find(fn) -> !arr.some(fn)
     {
       code: 'if (!arr.find(fn)) {}',
-      output: 'if (!arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 18
+          endColumn: 18,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (!arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (!arr.find(x => x.id === 1)) {}',
-      output: 'if (!arr.some(x => x.id === 1)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 31
+          endColumn: 31,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (!arr.some(x => x.id === 1)) {}'
+            }
+          ]
         }
       ]
     },
@@ -105,27 +134,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // !!arr.find(fn) -> arr.some(fn)
     {
       code: 'if (!!arr.find(fn)) {}',
-      output: 'if (arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 19
+          endColumn: 19,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'const exists = !!arr.find(fn);',
-      output: 'const exists = arr.some(fn);',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 16,
           endLine: 1,
-          endColumn: 30
+          endColumn: 30,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'const exists = arr.some(fn);'
+            }
+          ]
         }
       ]
     },
@@ -133,92 +172,127 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // arr.find(fn) in condition -> arr.some(fn)
     {
       code: 'if (arr.find(fn)) {}',
-      output: 'if (arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 17
+          endColumn: 17,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'while (arr.find(fn)) {}',
-      output: 'while (arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 8,
           endLine: 1,
-          endColumn: 20
+          endColumn: 20,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'while (arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'for (; arr.find(fn);) {}',
-      output: 'for (; arr.some(fn);) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 8,
           endLine: 1,
-          endColumn: 20
+          endColumn: 20,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'for (; arr.some(fn);) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'do {} while (arr.find(fn))',
-      output: 'do {} while (arr.some(fn))',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 14,
           endLine: 1,
-          endColumn: 26
+          endColumn: 26,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'do {} while (arr.some(fn))'
+            }
+          ]
         }
       ]
     },
     {
       code: 'const result = arr.find(fn) ? "yes" : "no";',
-      output: 'const result = arr.some(fn) ? "yes" : "no";',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 16,
           endLine: 1,
-          endColumn: 28
+          endColumn: 28,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'const result = arr.some(fn) ? "yes" : "no";'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (arr.find(fn) && otherCondition) {}',
-      output: 'if (arr.some(fn) && otherCondition) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 17
+          endColumn: 17,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (arr.some(fn) && otherCondition) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (otherCondition || arr.find(fn)) {}',
-      output: 'if (otherCondition || arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 23,
           endLine: 1,
-          endColumn: 35
+          endColumn: 35,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (otherCondition || arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
@@ -226,27 +300,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // arr.find(fn) === undefined -> !arr.some(fn)
     {
       code: 'if (arr.find(fn) === undefined) {}',
-      output: 'if (!arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 31
+          endColumn: 31,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'if (!arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (undefined === arr.find(fn)) {}',
-      output: 'if (!arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 31
+          endColumn: 31,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'if (!arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
@@ -254,27 +338,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // arr.find(fn) !== undefined -> arr.some(fn)
     {
       code: 'if (arr.find(fn) !== undefined) {}',
-      output: 'if (arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 31
+          endColumn: 31,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'if (arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'const exists = arr.find(fn) !== undefined;',
-      output: 'const exists = arr.some(fn);',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 16,
           endLine: 1,
-          endColumn: 42
+          endColumn: 42,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'const exists = arr.some(fn);'
+            }
+          ]
         }
       ]
     },
@@ -282,27 +376,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // void 0 (alternative to undefined)
     {
       code: 'if (arr.find(fn) === void 0) {}',
-      output: 'if (!arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 28
+          endColumn: 28,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'if (!arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (arr.find(fn) !== void 0) {}',
-      output: 'if (arr.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 28
+          endColumn: 28,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'if (arr.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
@@ -310,40 +414,55 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // member expressions and what not
     {
       code: 'if (this.items.find(fn)) {}',
-      output: 'if (this.items.some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 24
+          endColumn: 24,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (this.items.some(fn)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (obj.data.arr.find(x => x.id === id)) {}',
-      output: 'if (obj.data.arr.some(x => x.id === id)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 40
+          endColumn: 40,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (obj.data.arr.some(x => x.id === id)) {}'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if (getArray().find(item => item.active)) {}',
-      output: 'if (getArray().some(item => item.active)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 41
+          endColumn: 41,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (getArray().some(item => item.active)) {}'
+            }
+          ]
         }
       ]
     },
@@ -351,14 +470,19 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     // with thisArg parameter
     {
       code: 'if (arr.find(fn, thisArg)) {}',
-      output: 'if (arr.some(fn, thisArg)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 26
+          endColumn: 26,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if (arr.some(fn, thisArg)) {}'
+            }
+          ]
         }
       ]
     },
@@ -737,27 +861,37 @@ ruleTester.run('prefer-array-some', preferArraySome, {
     },
     {
       code: '(a ?? b).find(fn) === undefined',
-      output: '!(a ?? b).some(fn)',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 1,
           endLine: 1,
-          endColumn: 32
+          endColumn: 32,
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: '!(a ?? b).some(fn)'
+            }
+          ]
         }
       ]
     },
     {
       code: 'if ((a ?? b).find(fn)) {}',
-      output: 'if ((a ?? b).some(fn)) {}',
       errors: [
         {
           messageId: 'preferArraySome',
           line: 1,
           column: 5,
           endLine: 1,
-          endColumn: 22
+          endColumn: 22,
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'if ((a ?? b).some(fn)) {}'
+            }
+          ]
         }
       ]
     },
@@ -827,6 +961,276 @@ ruleTester.run('prefer-array-some', preferArraySome, {
           endColumn: 33
         }
       ]
+    }
+  ]
+});
+
+typedRuleTester.run('prefer-array-some (typed)', preferArraySome as never, {
+  valid: [],
+  invalid: [
+    // elements can't be falsy, so the fix keeps the result
+    {
+      code: 'declare const arr: {id: number}[]; if (arr.find((x) => x.id === 1)) {}',
+      output:
+        'declare const arr: {id: number}[]; if (arr.some((x) => x.id === 1)) {}',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    {
+      code: 'declare const arr: ("a" | "b")[]; if (!arr.find((x) => x === "a")) {}',
+      output:
+        'declare const arr: ("a" | "b")[]; if (!arr.some((x) => x === "a")) {}',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    {
+      code: 'declare const arr: readonly [1, true]; const has = !!arr.find(Boolean);',
+      output:
+        'declare const arr: readonly [1, true]; const has = arr.some(Boolean);',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    {
+      code: 'function f<T extends object>(arr: T[]) { return arr.find(Boolean) ? 1 : 2; }',
+      output:
+        'function f<T extends object>(arr: T[]) { return arr.some(Boolean) ? 1 : 2; }',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    // elements can be falsy (0, "", false, null), so it's only a suggestion
+    {
+      code: 'declare const arr: number[]; if (arr.find((x) => x < 1)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: number[]; if (arr.some((x) => x < 1)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: string[]; if (!arr.find((x) => x.length < 2)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: string[]; if (!arr.some((x) => x.length < 2)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: boolean[]; if (arr.find((x) => !x)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: boolean[]; if (arr.some((x) => !x)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: (0 | 1)[]; if (arr.find((x) => x === 0)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: (0 | 1)[]; if (arr.some((x) => x === 0)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: ({id: number} | null)[]; if (arr.find((x) => x === null)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: ({id: number} | null)[]; if (arr.some((x) => x === null)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: Uint8Array; if (arr.find((x) => x === 0)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: Uint8Array; if (arr.some((x) => x === 0)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: any[]; if (arr.find(Boolean)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'declare const arr: any[]; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: unknown[]; if (arr.find(Boolean)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'declare const arr: unknown[]; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: any; if (arr.find(Boolean)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output: 'declare const arr: any; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'function f<T>(arr: T[]) { return arr.find(Boolean) ? 1 : 2; }',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'function f<T>(arr: T[]) { return arr.some(Boolean) ? 1 : 2; }'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: (string & {__brand: 1})[]; if (arr.find(Boolean)) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'declare const arr: (string & {__brand: 1})[]; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'function f<T extends string>(arr: T[]) { return arr.find(Boolean) ? 1 : 2; }',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeFalsy',
+              output:
+                'function f<T extends string>(arr: T[]) { return arr.some(Boolean) ? 1 : 2; }'
+            }
+          ]
+        }
+      ]
+    },
+    // compared to undefined: only an undefined element changes the result
+    {
+      code: 'declare const arr: void[]; if (arr.find(Boolean) !== undefined) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'declare const arr: void[]; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: number[]; if (arr.find((x) => x === 0) !== undefined) {}',
+      output: 'declare const arr: number[]; if (arr.some((x) => x === 0)) {}',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    {
+      code: 'declare const arr: (string | null)[]; const none = arr.find((x) => !x) === undefined;',
+      output:
+        'declare const arr: (string | null)[]; const none = !arr.some((x) => !x);',
+      errors: [{messageId: 'preferArraySome'}]
+    },
+    {
+      code: 'declare const arr: (string | undefined)[]; if (arr.find((x) => !x) !== undefined) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output:
+                'declare const arr: (string | undefined)[]; if (arr.some((x) => !x)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: 'declare const arr: unknown[]; if (arr.find(Boolean) !== undefined) {}',
+      errors: [
+        {
+          messageId: 'preferArraySome',
+          suggestions: [
+            {
+              messageId: 'suggestSomeUndefined',
+              output: 'declare const arr: unknown[]; if (arr.some(Boolean)) {}'
+            }
+          ]
+        }
+      ]
+    },
+    // filter().length is unaffected by the element type
+    {
+      code: 'declare const arr: number[]; if (arr.filter((x) => x < 1).length > 0) {}',
+      output: 'declare const arr: number[]; if (arr.some((x) => x < 1)) {}',
+      errors: [{messageId: 'preferArraySome'}]
     }
   ]
 });
