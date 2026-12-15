@@ -90,7 +90,7 @@ export const preferArrayFill: Rule.RuleModule = {
     docs: {
       description:
         'Prefer Array.prototype.fill() over Array.from or map with constant values',
-      recommended: true
+      recommended: false
     },
     fixable: 'code',
     schema: [],
