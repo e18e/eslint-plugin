@@ -24,6 +24,10 @@ function isWriteTarget(node: TSESTree.Node): boolean {
     (parent?.type === 'ForOfStatement' && parent.left === target) ||
     (parent?.type === 'AssignmentPattern' && parent.left === target) ||
     (parent?.type === 'RestElement' && parent.argument === target) ||
+    parent?.type === 'ArrayPattern' ||
+    (parent?.type === 'Property' &&
+      parent.value === target &&
+      parent.parent.type === 'ObjectPattern') ||
     (parent?.type === 'UnaryExpression' &&
       parent.operator === 'delete' &&
       parent.argument === target)
