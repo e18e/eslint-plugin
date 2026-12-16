@@ -21,7 +21,16 @@ ruleTester.run('prefer-object-has-own', preferObjectHasOwn, {
     'const result = obj.hasOwnProperty();',
     "const result = obj.hasOwnProperty('key', 'extra');",
     'const result = Object.prototype.hasOwnProperty.call(obj);',
-    "const result = Object.prototype.hasOwnProperty.call(obj, 'key', 'extra');"
+    "const result = Object.prototype.hasOwnProperty.call(obj, 'key', 'extra');",
+
+    // Object.hasOwn() can't take super
+    'class A extends B { has(key) { return super.hasOwnProperty(key); } }',
+
+    // Object.hasOwn() would throw where the optional chain returns undefined
+    'const has = obj?.hasOwnProperty(key);',
+    'const has = obj?.nested.hasOwnProperty(key);',
+    'const has = obj?.getNested().hasOwnProperty(key);',
+    'const has = obj.hasOwnProperty?.(key);'
   ],
   invalid: [
     // obj.hasOwnProperty(prop)
@@ -98,6 +107,25 @@ const has2 = Object.hasOwn(obj, 'key');`,
     {
       code: 'const has = obj.hasOwnProperty(arr[0]);',
       output: 'const has = Object.hasOwn(obj, arr[0]);',
+      errors: [{messageId: 'preferObjectHasOwn', line: 1, column: 13}]
+    },
+
+    // Sequence expressions
+    {
+      code: 'const has = Object.prototype.hasOwnProperty.call(obj, (0, key));',
+      output: 'const has = Object.hasOwn(obj, (0, key));',
+      errors: [{messageId: 'preferObjectHasOwn', line: 1, column: 13}]
+    },
+    {
+      code: 'const has = (0, obj).hasOwnProperty((0, key));',
+      output: 'const has = Object.hasOwn((0, obj), (0, key));',
+      errors: [{messageId: 'preferObjectHasOwn', line: 1, column: 13}]
+    },
+
+    // An optional chain in parentheses doesn't skip the call
+    {
+      code: 'const has = (obj?.nested).hasOwnProperty(key);',
+      output: 'const has = Object.hasOwn(obj?.nested, key);',
       errors: [{messageId: 'preferObjectHasOwn', line: 1, column: 13}]
     },
 
