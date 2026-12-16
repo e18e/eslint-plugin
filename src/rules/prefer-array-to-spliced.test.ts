@@ -248,6 +248,17 @@ typedRuleTester.run('prefer-array-to-spliced (typed)', preferArrayToSpliced, {
       declare const iter: Iterable<number>;
       const copy = [...iter];
       copy.splice(0, 1);
+    `,
+    // typed arrays don't have toSpliced()
+    `
+      declare const bytes: Uint8Array;
+      const copy = [...bytes];
+      copy.splice(0, 1);
+    `,
+    `
+      declare const values: number[] | Float32Array;
+      const copy = [...values];
+      copy.splice(0, 1);
     `
   ],
   invalid: [
