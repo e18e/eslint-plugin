@@ -405,7 +405,7 @@ tsdownRuleTester.run('use-baseline (tsdown)', useBaseline, {
     {
       code: "export default {target: 'es5'};",
       filename: 'tsdown.config.ts',
-      options: [{target: 'high'}]
+      options: [{target: 'widely available'}]
     },
     // no transform
     {
@@ -462,14 +462,14 @@ tsdownRuleTester.run('use-baseline (tsdown)', useBaseline, {
     {
       code: "export default {target: 'esnext'};",
       filename: 'tsdown.config.mts',
-      options: [{target: 'low'}],
+      options: [{target: 'newly available'}],
       errors: [
         {
           messageId: 'configTargetTooNewFixed',
           data: {
             config: 'tsdown',
             configTarget: 'esnext',
-            target: 'low',
+            target: 'newly available',
             suggestion: 'es2025'
           }
         }
