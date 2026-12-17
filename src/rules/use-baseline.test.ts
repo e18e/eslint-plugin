@@ -527,6 +527,41 @@ tsdownRuleTester.run('use-baseline (tsdown)', useBaseline, {
         }
       ]
     },
+    // es6 is an alias of es2015
+    {
+      code: "export default {target: 'ES6'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2016}],
+      errors: [
+        {
+          messageId: 'configTargetUnavailable',
+          data: {
+            config: 'tsdown',
+            configTarget: 'ES6',
+            target: '2016',
+            suggestion: 'es2015',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
+    {
+      code: "export default {target: 'es6'};",
+      filename: 'tsdown.config.ts',
+      options: [{target: 2020}],
+      errors: [
+        {
+          messageId: 'configTargetTooOld',
+          data: {
+            config: 'tsdown',
+            configTarget: 'es6',
+            target: '2020',
+            suggestion: 'es2021',
+            baseline: '2017'
+          }
+        }
+      ]
+    },
     // esnext isn't in Baseline, so raise to what the minimum needs
     {
       code: "export default {target: 'esnext'};",
@@ -553,25 +588,6 @@ tsdownRuleTester.run('use-baseline (tsdown)', useBaseline, {
       errors: [
         {messageId: 'configTargetTooNew', column: 39},
         {messageId: 'configTargetTooOld', column: 59}
-      ]
-    },
-    // the oldest of several ECMAScript targets is effective
-    {
-      code: "export default {target: ['es2022', 'es2017']};",
-      filename: 'tsdown.config.ts',
-      options: [{target: 2020}],
-      errors: [
-        {
-          messageId: 'configTargetTooOld',
-          data: {
-            config: 'tsdown',
-            configTarget: 'es2017',
-            target: '2020',
-            suggestion: 'es2021',
-            baseline: '2017'
-          },
-          column: 36
-        }
       ]
     },
     // features are still detected

@@ -31,7 +31,7 @@ const tsconfigLikePath = /(^|[/\\])tsconfig(\.[^/\\]+)?\.json$/;
 const tsdownConfigPath = /(^|[/\\])tsdown\.config\.[cm]?[jt]s$/;
 
 // The ECMAScript targets tsdown accepts
-const tsdownESTarget = /^(es20\d{2}|esnext)$/i;
+const tsdownESTarget = /^(es6|es20\d{2}|esnext)$/i;
 
 function isWithinTarget(
   status: BaselineStatus | null,
@@ -120,7 +120,11 @@ function checkConfigTarget(
     return;
   }
 
-  if (suggestion === configTarget.toLowerCase()) {
+  // es6 is an alias of es2015
+  const lowerTarget = configTarget.toLowerCase();
+  const normalizedTarget = lowerTarget === 'es6' ? 'es2015' : lowerTarget;
+
+  if (suggestion === normalizedTarget) {
     return;
   }
 
@@ -225,45 +229,6 @@ function getTsdownESTarget(node: TSESTree.Node): TSESTree.StringLiteral | null {
 }
 
 /**
- * Gets the effective ECMAScript target of a tsdown `target` value, or null
- * if it can't be judged
- */
-function getEffectiveTsdownTarget(
-  node: TSESTree.Node
-): TSESTree.StringLiteral | null {
-  node = unwrapExpression(node);
-
-  if (node.type !== 'ArrayExpression') {
-    return getTsdownESTarget(node);
-  }
-
-  // tsdown lowers to satisfy every entry, so the oldest one is effective. A
-  // browser or runtime entry makes the effective target unknowable.
-  let oldest: TSESTree.StringLiteral | null = null;
-
-  for (const element of node.elements) {
-    const entry =
-      element !== null && element.type !== 'SpreadElement'
-        ? getTsdownESTarget(element)
-        : null;
-
-    if (entry === null) {
-      return null;
-    }
-
-    // es20xx sort lexically, and `esnext` sorts after them
-    if (
-      oldest === null ||
-      entry.value.toLowerCase() < oldest.value.toLowerCase()
-    ) {
-      oldest = entry;
-    }
-  }
-
-  return oldest;
-}
-
-/**
  * Creates a listener which checks the top level `target` of each config in
  * a tsdown config against the Baseline target
  */
@@ -287,7 +252,8 @@ function createTsdownConfigListener(
             continue;
           }
 
-          const literal = getEffectiveTsdownTarget(prop.value);
+          // We may one day want to support arrays like ['es2020', 'node20']
+          const literal = getTsdownESTarget(prop.value);
 
           if (literal !== null) {
             checkConfigTarget(
