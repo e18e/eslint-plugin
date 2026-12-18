@@ -1,5 +1,6 @@
 import type {Rule} from 'eslint';
 import type {CallExpression} from 'estree';
+import {formatArguments, isOptionalCall} from '../utils/ast.js';
 
 function getObjectPrototypeHasOwnPropertyArgs(
   node: CallExpression
@@ -48,18 +49,13 @@ export const preferObjectHasOwn: Rule.RuleModule = {
         // Check for Object.prototype.hasOwnProperty.call(obj, prop)
         const prototypeArgs = getObjectPrototypeHasOwnPropertyArgs(node);
         if (prototypeArgs && prototypeArgs.length === 2) {
-          const [object, property] = prototypeArgs;
-          const objectText = sourceCode.getText(object);
-          const propertyText = sourceCode.getText(property);
+          const argsText = formatArguments(prototypeArgs, sourceCode);
 
           context.report({
             node,
             messageId: 'preferObjectHasOwn',
             fix(fixer) {
-              return fixer.replaceText(
-                node,
-                `Object.hasOwn(${objectText}, ${propertyText})`
-              );
+              return fixer.replaceText(node, `Object.hasOwn(${argsText})`);
             }
           });
           return;
@@ -70,21 +66,20 @@ export const preferObjectHasOwn: Rule.RuleModule = {
           node.callee.type === 'MemberExpression' &&
           node.callee.property.type === 'Identifier' &&
           node.callee.property.name === 'hasOwnProperty' &&
-          node.arguments.length === 1
+          node.callee.object.type !== 'Super' &&
+          node.arguments.length === 1 &&
+          !isOptionalCall(node)
         ) {
-          const object = node.callee.object;
-          const property = node.arguments[0]!;
-          const objectText = sourceCode.getText(object);
-          const propertyText = sourceCode.getText(property);
+          const argsText = formatArguments(
+            [node.callee.object, node.arguments[0]!],
+            sourceCode
+          );
 
           context.report({
             node,
             messageId: 'preferObjectHasOwn',
             fix(fixer) {
-              return fixer.replaceText(
-                node,
-                `Object.hasOwn(${objectText}, ${propertyText})`
-              );
+              return fixer.replaceText(node, `Object.hasOwn(${argsText})`);
             }
           });
         }
