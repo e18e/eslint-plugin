@@ -109,24 +109,30 @@ function needsParensAsCallee(node: TSESTree.Expression): boolean {
 }
 
 /**
- * Checks if an object literal in place of the node would be parsed as a block,
- * i.e. the node starts an arrow function body or a statement
+ * Wraps an object literal replacing the node in parens if it would otherwise
+ * be parsed as a block, i.e. the node starts an arrow function body or a
+ * statement. A statement-leading `(` also gets a `;` unless the preceding
+ * token guarantees it cannot continue the previous line as a call.
  */
-function needsParensAsObject(
+function wrapObjectIfNeeded(
+  replacement: string,
   node: TSESTree.Node,
   sourceCode: Readonly<TSESLint.SourceCode>
-): boolean {
+): string {
   if (sourceCode.getTokenBefore(node)?.value === '=>') {
-    return true;
+    return `(${replacement})`;
   }
   let current: TSESTree.Node | undefined = node;
   while (current && current.range[0] === node.range[0]) {
     if (current.type === 'ExpressionStatement') {
-      return true;
+      const tokenBefore = sourceCode.getTokenBefore(current);
+      const safe =
+        !tokenBefore || tokenBefore.value === ';' || tokenBefore.value === '{';
+      return safe ? `(${replacement})` : `;(${replacement})`;
     }
     current = current.parent;
   }
-  return false;
+  return replacement;
 }
 
 export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
@@ -303,9 +309,7 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
                 }
                 replacement = `{${innerContent}${separator}${spreadArgs}}`;
               }
-              if (needsParensAsObject(node, sourceCode)) {
-                replacement = `(${replacement})`;
-              }
+              replacement = wrapObjectIfNeeded(replacement, node, sourceCode);
               messageId = 'preferSpreadObject';
             }
           }

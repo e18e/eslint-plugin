@@ -380,6 +380,26 @@ ruleTester.run('prefer-spread-syntax (untyped)', preferSpreadSyntax as never, {
       output: '({...a}).b();',
       errors: [{messageId: 'preferSpreadObject'}]
     },
+    {
+      code: 'foo\nObject.assign({}, a)',
+      output: 'foo\n;({...a})',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'const b = {}\nObject.assign({}, a)',
+      output: 'const b = {}\n;({...a})',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'foo;\nObject.assign({}, a);',
+      output: 'foo;\n({...a});',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'function f() {\n  Object.assign({}, a);\n}',
+      output: 'function f() {\n  ({...a});\n}',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
 
     // Object.assign with a trailing comma in the first argument
     {
