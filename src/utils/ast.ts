@@ -217,6 +217,23 @@ export function isCopyPatternOptional(node: AnyNode): boolean {
 }
 
 /**
+ * Checks if a call can be skipped by an optional chain in its callee,
+ * e.g. `a?.concat(b)` or `a?.b.concat(c)`
+ */
+export function isOptionalCall(node: AnyNode): boolean {
+  switch (node.type) {
+    case 'CallExpression':
+      return node.optional || isOptionalCall(node.callee);
+    case 'MemberExpression':
+      return node.optional || isOptionalCall(node.object);
+    case 'TSNonNullExpression':
+      return isOptionalCall(node.expression);
+    default:
+      return false;
+  }
+}
+
+/**
  * Formats arguments from a CallExpression as a comma-separated string.
  */
 export function formatArguments(

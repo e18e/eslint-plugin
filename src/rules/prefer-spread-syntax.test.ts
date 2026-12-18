@@ -76,7 +76,20 @@ ruleTester.run('prefer-spread-syntax (untyped)', preferSpreadSyntax as never, {
     'obj.method.apply(obj, args);',
 
     // apply with only one argument
-    'fn.apply(null);'
+    'fn.apply(null);',
+
+    // concat with a spread argument flattens each element
+    '[1].concat(...[[2], [3]]);',
+    'arr.concat(a, ...others);',
+
+    // optional calls
+    'fn?.apply(null, args);',
+    'fn.apply?.(null, args);',
+    'arr?.concat(other);',
+    'obj?.items.concat(other);',
+
+    // super can't be spread
+    'class A extends Array { add(x) { return super.concat(x); } }'
   ],
 
   invalid: [
@@ -339,6 +352,91 @@ ruleTester.run('prefer-spread-syntax (untyped)', preferSpreadSyntax as never, {
           column: 13
         }
       ]
+    },
+
+    // Object literals that would be parsed as a block
+    {
+      code: 'const f = (a) => Object.assign({}, a);',
+      output: 'const f = (a) => ({...a});',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'const f = (a) => Object.assign({}, a).b;',
+      output: 'const f = (a) => ({...a}).b;',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'const f = (a) => (Object.assign({}, a));',
+      output: 'const f = (a) => ({...a});',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'Object.assign({}, a);',
+      output: '({...a});',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'Object.assign({}, a).b();',
+      output: '({...a}).b();',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'foo\nObject.assign({}, a)',
+      output: 'foo\n;({...a})',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'const b = {}\nObject.assign({}, a)',
+      output: 'const b = {}\n;({...a})',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'foo;\nObject.assign({}, a);',
+      output: 'foo;\n({...a});',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'function f() {\n  Object.assign({}, a);\n}',
+      output: 'function f() {\n  ({...a});\n}',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+
+    // Object.assign with a trailing comma in the first argument
+    {
+      code: 'const o = Object.assign({ x: 1, }, b);',
+      output: 'const o = { x: 1, ...b};',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: 'const o = Object.assign({x: 1,}, b);',
+      output: 'const o = {x: 1, ...b};',
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+    {
+      code: `const o = Object.assign({
+  x: 1, // note
+}, b);`,
+      output: `const o = {
+  x: 1, // note
+...b};`,
+      errors: [{messageId: 'preferSpreadObject'}]
+    },
+
+    // Function.apply keeps parens around the callee
+    {
+      code: '(a || b).apply(null, args);',
+      output: '(a || b)(...args);',
+      errors: [{messageId: 'preferSpreadFunction'}]
+    },
+    {
+      code: '(function () {}).apply(null, args);',
+      output: '(function () {})(...args);',
+      errors: [{messageId: 'preferSpreadFunction'}]
+    },
+    {
+      code: 'a?.fn.apply(null, args);',
+      output: 'a?.fn(...args);',
+      errors: [{messageId: 'preferSpreadFunction'}]
     },
 
     // Multiple issues in one file

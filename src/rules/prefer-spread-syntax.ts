@@ -4,7 +4,7 @@ import {
   isArrayType,
   isIterableType
 } from '../utils/typescript.js';
-import {isSyntacticallyKnownArray} from '../utils/ast.js';
+import {isOptionalCall, isSyntacticallyKnownArray} from '../utils/ast.js';
 
 type MessageIds =
   | 'preferSpreadArray'
@@ -95,6 +95,46 @@ function isKnownNonArrayConcatReceiver(node: TSESTree.Node): boolean {
   return nonArrayReturningMethods.has(callee.property.name);
 }
 
+function needsParensAsCallee(node: TSESTree.Expression): boolean {
+  switch (node.type) {
+    case 'Identifier':
+    case 'MemberExpression':
+    case 'CallExpression':
+    case 'ThisExpression':
+    case 'TSNonNullExpression':
+      return false;
+    default:
+      return true;
+  }
+}
+
+/**
+ * Wraps an object literal replacing the node in parens if it would otherwise
+ * be parsed as a block, i.e. the node starts an arrow function body or a
+ * statement. A statement-leading `(` also gets a `;` unless the preceding
+ * token guarantees it cannot continue the previous line as a call.
+ */
+function wrapObjectIfNeeded(
+  replacement: string,
+  node: TSESTree.Node,
+  sourceCode: Readonly<TSESLint.SourceCode>
+): string {
+  if (sourceCode.getTokenBefore(node)?.value === '=>') {
+    return `(${replacement})`;
+  }
+  let current: TSESTree.Node | undefined = node;
+  while (current && current.range[0] === node.range[0]) {
+    if (current.type === 'ExpressionStatement') {
+      const tokenBefore = sourceCode.getTokenBefore(current);
+      const safe =
+        !tokenBefore || tokenBefore.value === ';' || tokenBefore.value === '{';
+      return safe ? `(${replacement})` : `;(${replacement})`;
+    }
+    current = current.parent;
+  }
+  return replacement;
+}
+
 export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
   meta: {
     type: 'suggestion',
@@ -121,7 +161,10 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
 
     return {
       CallExpression(node: TSESTree.CallExpression) {
-        if (node.callee.type !== 'MemberExpression') {
+        if (
+          node.callee.type !== 'MemberExpression' ||
+          node.callee.object.type === 'Super'
+        ) {
           return;
         }
 
@@ -139,6 +182,15 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
             node.callee.object.name === 'Buffer'
           )
         ) {
+          // Spreading the result of `arr?.concat(x)` would throw when `arr` is
+          // nullish, and `arr.concat(...x)` flattens each element of `x`
+          if (
+            isOptionalCall(node) ||
+            node.arguments.some((arg) => arg.type === 'SpreadElement')
+          ) {
+            return;
+          }
+
           const receiver = node.callee.object;
           const receiverArrayType = isArrayType(receiver, context);
           if (
@@ -163,9 +215,7 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
           }
 
           for (const arg of node.arguments) {
-            if (arg.type === 'SpreadElement') {
-              parts.push(sourceCode.getText(arg));
-            } else if (arg.type === 'ArrayExpression') {
+            if (arg.type === 'ArrayExpression') {
               for (const el of arg.elements) {
                 if (el) {
                   parts.push(sourceCode.getText(el));
@@ -250,8 +300,16 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
               } else {
                 const literalText = sourceCode.getText(firstArg);
                 const innerContent = literalText.slice(1, -1); // Remove { and }
-                replacement = `{${innerContent}, ${spreadArgs}}`;
+                const hasTrailingComma =
+                  sourceCode.getLastToken(firstArg, 1)?.value === ',';
+                let separator = ', ';
+                if (hasTrailingComma) {
+                  separator =
+                    innerContent === innerContent.trimEnd() ? ' ' : '';
+                }
+                replacement = `{${innerContent}${separator}${spreadArgs}}`;
               }
+              replacement = wrapObjectIfNeeded(replacement, node, sourceCode);
               messageId = 'preferSpreadObject';
             }
           }
@@ -260,7 +318,9 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
         else if (
           node.callee.property.type === 'Identifier' &&
           node.callee.property.name === 'apply' &&
-          node.arguments.length === 2
+          node.arguments.length === 2 &&
+          !node.optional &&
+          !node.callee.optional
         ) {
           const firstArg = node.arguments[0]!;
           if (
@@ -269,7 +329,10 @@ export const preferSpreadSyntax: TSESLint.RuleModule<MessageIds, []> = {
           ) {
             const fnText = sourceCode.getText(node.callee.object);
             const argsText = sourceCode.getText(node.arguments[1]!);
-            replacement = `${fnText}(...${argsText})`;
+            const calleeText = needsParensAsCallee(node.callee.object)
+              ? `(${fnText})`
+              : fnText;
+            replacement = `${calleeText}(...${argsText})`;
             messageId = 'preferSpreadFunction';
           }
         }

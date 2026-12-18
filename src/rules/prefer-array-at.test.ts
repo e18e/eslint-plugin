@@ -59,10 +59,34 @@ ruleTester.run('prefer-array-at (untyped)', preferArrayAt as never, {
 
     // Assignments
     'arr[arr.length - 1] = value',
-    'myArray[myArray.length - 1] = 42'
+    'myArray[myArray.length - 1] = 42',
+
+    // Destructuring assignment targets
+    '[arr[arr.length - 1]] = values',
+    '[first, [arr[arr.length - 1]]] = values',
+    '({last: arr[arr.length - 1]} = obj)',
+    '({nested: {last: arr[arr.length - 1]}} = obj)',
+    'for ([arr[arr.length - 1]] of entries) {}'
   ],
 
   invalid: [
+    // Only the target of a destructuring assignment is skipped
+    {
+      code: '[arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]]',
+      output: '[arr[0], arr[arr.length - 1]] = [arr.at(-1), arr[0]]',
+      errors: [{messageId: 'preferAt', line: 1, column: 34}]
+    },
+    {
+      code: '({[keys[keys.length - 1]]: value} = obj)',
+      output: '({[keys.at(-1)]: value} = obj)',
+      errors: [{messageId: 'preferAt', line: 1, column: 4}]
+    },
+    {
+      code: 'const obj = {last: arr[arr.length - 1]}',
+      output: 'const obj = {last: arr.at(-1)}',
+      errors: [{messageId: 'preferAt', line: 1, column: 20}]
+    },
+
     // Basic case
     {
       code: 'const last = myArray[myArray.length - 1]',
@@ -295,6 +319,21 @@ typedRuleTester.run('prefer-array-at (typed)', preferArrayAt, {
         const items: number[][] = [[]];
         const values = [1, 2];
         [...items[items.length - 1]] = values;
+      `
+    },
+    {
+      // ArrayPattern target
+      code: `
+        const items: number[] = [1];
+        const values = [2];
+        [items[items.length - 1]!] = values as [number];
+      `
+    },
+    {
+      // ObjectPattern target
+      code: `
+        const items: number[] = [1];
+        ({last: items[items.length - 1]!} = {last: 2});
       `
     }
   ],
