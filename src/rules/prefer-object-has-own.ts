@@ -1,6 +1,6 @@
 import type {Rule} from 'eslint';
 import type {CallExpression} from 'estree';
-import {formatArguments, type AnyNode} from '../utils/ast.js';
+import {formatArguments, isOptionalCall} from '../utils/ast.js';
 
 function getObjectPrototypeHasOwnPropertyArgs(
   node: CallExpression
@@ -25,23 +25,6 @@ function getObjectPrototypeHasOwnPropertyArgs(
     }
   }
   return null;
-}
-
-/**
- * Checks if a call can be skipped by an optional chain in its callee,
- * e.g. `a?.hasOwnProperty(b)` or `a?.b.hasOwnProperty(c)`
- */
-function isOptionalCall(node: AnyNode): boolean {
-  switch (node.type) {
-    case 'CallExpression':
-      return node.optional || isOptionalCall(node.callee);
-    case 'MemberExpression':
-      return node.optional || isOptionalCall(node.object);
-    case 'TSNonNullExpression':
-      return isOptionalCall(node.expression);
-    default:
-      return false;
-  }
 }
 
 export const preferObjectHasOwn: Rule.RuleModule = {
