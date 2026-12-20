@@ -6,7 +6,7 @@ import {
   needsParensForPropertyAccess,
   resolvesToKnownNonArrayCopySource
 } from '../utils/ast.js';
-import {isArrayType} from '../utils/typescript.js';
+import {getArrayKind} from '../utils/typescript.js';
 
 type MessageIds = 'preferToSpliced';
 
@@ -89,13 +89,14 @@ export const preferArrayToSpliced: TSESLint.RuleModule<MessageIds, []> = {
           return;
         }
 
-        const arrayType = isArrayType(arrayNode, context);
-        if (arrayType === false) {
+        // strict, since typed arrays don't have `toSpliced()`
+        const arrayKind = getArrayKind(arrayNode, context, true);
+        if (arrayKind === 'non-array' || arrayKind === 'ambiguous') {
           return;
         }
 
         if (
-          !arrayType &&
+          arrayKind === 'unknown' &&
           resolvesToKnownNonArrayCopySource(arrayNode, context)
         ) {
           return;
