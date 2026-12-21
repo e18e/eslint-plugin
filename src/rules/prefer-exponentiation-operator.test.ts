@@ -104,6 +104,72 @@ ruleTester.run('prefer-exponentiation-operator', preferExponentiationOperator, {
       code: 'const result = Math.pow(getValue(), getExponent());',
       output: 'const result = (getValue()) ** (getExponent());',
       errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    // wraps the whole expression when the parent needs it
+    {
+      code: 'const result = Math.pow(a, b).toFixed(2);',
+      output: 'const result = ((a) ** (b)).toFixed(2);',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = Math.pow(a, b)?.toFixed(2);',
+      output: 'const result = ((a) ** (b))?.toFixed(2);',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = Math.pow(a, b)[0];',
+      output: 'const result = ((a) ** (b))[0];',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = Math.pow(2, 3) ** 2;',
+      output: 'const result = ((2) ** (3)) ** 2;',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = 2 ** Math.pow(3, 2);',
+      output: 'const result = 2 ** (3) ** (2);',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 21}]
+    },
+    {
+      code: 'const result = -Math.pow(a, b);',
+      output: 'const result = -((a) ** (b));',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 17}]
+    },
+    {
+      code: 'const result = typeof Math.pow(a, b);',
+      output: 'const result = typeof ((a) ** (b));',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 23}]
+    },
+    {
+      code: 'async function f() { return await Math.pow(a, b); }',
+      output: 'async function f() { return await ((a) ** (b)); }',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 35}]
+    },
+    {
+      code: 'const result = Math.pow(a, b)();',
+      output: 'const result = ((a) ** (b))();',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = new (Math.pow(a, b))();',
+      output: 'const result = new ((a) ** (b))();',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 21}]
+    },
+    {
+      code: 'const result = Math.pow(a, b)`x`;',
+      output: 'const result = ((a) ** (b))`x`;',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'class A extends Math.pow(a, b) {}',
+      output: 'class A extends ((a) ** (b)) {}',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 17}]
+    },
+    {
+      code: 'const result = (Math.pow(a, b)).toFixed(2);',
+      output: 'const result = ((a) ** (b)).toFixed(2);',
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 17}]
     }
   ]
 });
