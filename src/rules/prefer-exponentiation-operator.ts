@@ -73,6 +73,13 @@ export const preferExponentiationOperator: Rule.RuleModule = {
           node,
           messageId: 'preferExponentiation',
           fix(fixer) {
+            if (
+              base.type === 'SpreadElement' ||
+              exponent.type === 'SpreadElement'
+            ) {
+              return null;
+            }
+
             const baseText = sourceCode.getText(base);
             const exponentText = sourceCode.getText(exponent);
             const replacement = `(${baseText}) ** (${exponentText})`;
