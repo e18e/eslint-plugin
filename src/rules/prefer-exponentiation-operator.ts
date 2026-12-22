@@ -69,28 +69,26 @@ export const preferExponentiationOperator: Rule.RuleModule = {
           return;
         }
 
+        const fix =
+          base.type === 'SpreadElement' || exponent.type === 'SpreadElement'
+            ? undefined
+            : (fixer: Rule.RuleFixer) => {
+                const baseText = sourceCode.getText(base);
+                const exponentText = sourceCode.getText(exponent);
+                const replacement = `(${baseText}) ** (${exponentText})`;
+
+                return fixer.replaceText(
+                  node,
+                  needsParens(node) && !isParenthesized(node)
+                    ? `(${replacement})`
+                    : replacement
+                );
+              };
+
         context.report({
           node,
           messageId: 'preferExponentiation',
-          fix(fixer) {
-            if (
-              base.type === 'SpreadElement' ||
-              exponent.type === 'SpreadElement'
-            ) {
-              return null;
-            }
-
-            const baseText = sourceCode.getText(base);
-            const exponentText = sourceCode.getText(exponent);
-            const replacement = `(${baseText}) ** (${exponentText})`;
-
-            return fixer.replaceText(
-              node,
-              needsParens(node) && !isParenthesized(node)
-                ? `(${replacement})`
-                : replacement
-            );
-          }
+          fix
         });
       }
     };
