@@ -105,6 +105,23 @@ ruleTester.run('prefer-exponentiation-operator', preferExponentiationOperator, {
       output: 'const result = (getValue()) ** (getExponent());',
       errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
     },
+    // spread arguments are reported without a fix
+    {
+      code: 'const result = Math.pow(...args, 2);',
+      output: null,
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = Math.pow(2, ...args);',
+      output: null,
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+    {
+      code: 'const result = Math.pow(...a, ...b);',
+      output: null,
+      errors: [{messageId: 'preferExponentiation', line: 1, column: 16}]
+    },
+
     // wraps the whole expression when the parent needs it
     {
       code: 'const result = Math.pow(a, b).toFixed(2);',
