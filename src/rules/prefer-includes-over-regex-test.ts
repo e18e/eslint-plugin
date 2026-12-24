@@ -58,6 +58,24 @@ function needsParens(node: TSESTree.Node): boolean {
   }
 }
 
+/**
+ * Checks if `s === "foo"` needs parentheses in the place of `node`
+ */
+function needsParensForEquality(node: TSESTree.Node): boolean {
+  switch (node.parent?.type) {
+    case 'UnaryExpression':
+    case 'AwaitExpression':
+    case 'BinaryExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+      return true;
+    case 'MemberExpression':
+      return node.parent.object === node;
+    default:
+      return false;
+  }
+}
+
 export const preferIncludesOverRegexTest: RuleModule = {
   meta: {
     type: 'suggestion',
@@ -81,6 +99,14 @@ export const preferIncludesOverRegexTest: RuleModule = {
   defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
+
+    function isParenthesized(node: TSESTree.Node): boolean {
+      return (
+        sourceCode.getTokenBefore(node)?.value === '(' &&
+        sourceCode.getTokenAfter(node)?.value === ')'
+      );
+    }
+
     return {
       CallExpression(node: TSESTree.CallExpression) {
         if (node.callee.type !== 'MemberExpression') return;
@@ -126,6 +152,9 @@ export const preferIncludesOverRegexTest: RuleModule = {
             break;
           case 'equals':
             replacement = `${argText} === ${literalText}`;
+            if (needsParensForEquality(node) && !isParenthesized(node)) {
+              replacement = `(${replacement})`;
+            }
             messageId = 'preferEquals';
             break;
         }
