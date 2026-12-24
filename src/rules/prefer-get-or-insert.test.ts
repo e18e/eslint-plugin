@@ -56,6 +56,12 @@ ruleTester.run('prefer-get-or-insert', preferGetOrInsert as never, {
     // set in a different block than the declaration
     'const v = map.get(k) ?? def; if (x) { map.set(k, v); }',
 
+    // reassigned before it's written back
+    'let n = map.get(k) ?? 0; n++; map.set(k, n);',
+    'let n = map.has(k) ? map.get(k) : 0; n += 1; map.set(k, n);',
+    'let n; n = map.get(k) ?? 0; if (x) { n = 1; } map.set(k, n);',
+    'let v = map.get(k) ?? []; [v] = other; map.set(k, v);',
+
     // computed / optional access is out of scope
     'map["set"](k, map.get(k) ?? def);',
     'map?.set(k, map.get(k) ?? def);',
@@ -117,6 +123,19 @@ ruleTester.run('prefer-get-or-insert', preferGetOrInsert as never, {
       `,
       output: `
         let v = map.getOrInsert(k, []);
+      `,
+      errors: [{messageId: 'preferGetOrInsert'}]
+    },
+    // reassigned after it's written back
+    {
+      code: `
+        let v = map.get(k) ?? def;
+        map.set(k, v);
+        v = other;
+      `,
+      output: `
+        let v = map.getOrInsert(k, def);
+        v = other;
       `,
       errors: [{messageId: 'preferGetOrInsert'}]
     },
