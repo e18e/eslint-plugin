@@ -78,6 +78,13 @@ ruleTester.run('prefer-timer-args', preferTimerArgs, {
     'let fn = f; setTimeout(() => fn(), 100); fn = g;',
     'function f(a) { a = 2; setTimeout(() => fn(a), 100); }',
 
+    // Bindings that don't have a value yet when the timer is set
+    'const id = setInterval(() => poll(id), 100);',
+    'let id = setInterval(() => poll(`${id}`), 100);',
+    'setTimeout(() => later(), 100); const later = () => {};',
+    'setTimeout(() => fn(a), 100); var a = 1;',
+    'setTimeout(() => fn(A), 100); class A {}',
+
     // Spread contents may change between scheduling and firing
     'setTimeout(() => fn(...args), 100)',
     'setTimeout(() => fn([...arr]), 100)',
@@ -237,6 +244,23 @@ setTimeout(fn2, 200, b, c);`,
           endColumn: 56
         }
       ]
+    },
+
+    // Bindings that already have a value when the timer is set
+    {
+      code: 'setTimeout(() => fn(a), 100); function fn() {} function a() {}',
+      output: 'setTimeout(fn, 100, a); function fn() {} function a() {}',
+      errors: [{messageId: 'preferArgs'}]
+    },
+    {
+      code: 'function f(a) { setTimeout(() => fn(a), 100); }',
+      output: 'function f(a) { setTimeout(fn, 100, a); }',
+      errors: [{messageId: 'preferArgs'}]
+    },
+    {
+      code: 'for (const a of b) { setTimeout(() => fn(a), 100); }',
+      output: 'for (const a of b) { setTimeout(fn, 100, a); }',
+      errors: [{messageId: 'preferArgs'}]
     },
 
     // bind() allows re-assignments
