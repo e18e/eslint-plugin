@@ -145,6 +145,25 @@ function buildReplacement(
   return `${object}.getOrInsert(${key}, ${fallback})`;
 }
 
+function isReassignedBetween(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  name: string,
+  start: TSESTree.Node,
+  end: TSESTree.Node
+): boolean {
+  let scope: TSESLint.Scope.Scope | null = sourceCode.getScope(start);
+  while (scope && !scope.set.has(name)) {
+    scope = scope.upper;
+  }
+  const references = scope?.set.get(name)?.references ?? [];
+  return references.some(
+    (ref) =>
+      ref.isWrite() &&
+      ref.identifier.range[0] >= start.range[1] &&
+      ref.identifier.range[1] <= end.range[0]
+  );
+}
+
 function visitAssignment(
   context: Context,
   valueNode: TSESTree.Expression,
@@ -194,6 +213,11 @@ function visitAssignment(
   }
 
   if (!setStatement) return;
+
+  // `set()` stores the new value then, not the default
+  if (isReassignedBetween(sourceCode, variableName, statement, setStatement)) {
+    return;
+  }
 
   if (
     valueNode.type === 'LogicalExpression' &&
