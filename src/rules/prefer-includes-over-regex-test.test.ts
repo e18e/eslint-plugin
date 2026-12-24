@@ -123,6 +123,43 @@ ruleTester.run(
         errors: [{messageId: 'preferEquals'}]
       },
 
+      // equals inside an expression that binds tighter
+      {
+        code: 'if (!/^foo$/.test(s)) {}',
+        output: 'if (!(s === "foo")) {}',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'if (!(/^foo$/.test(s))) {}',
+        output: 'if (!(s === "foo")) {}',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'x = y === /^foo$/.test(s);',
+        output: 'x = y === (s === "foo");',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'x = 1 + /^foo$/.test(s);',
+        output: 'x = 1 + (s === "foo");',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: '/^foo$/.test(s).toString();',
+        output: '(s === "foo").toString();',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'x = a && /^foo$/.test(s) ? 1 : 2;',
+        output: 'x = a && s === "foo" ? 1 : 2;',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'fn(/^foo$/.test(s));',
+        output: 'fn(s === "foo");',
+        errors: [{messageId: 'preferEquals'}]
+      },
+
       // double-quoted literal in pattern handled fine
       {
         code: '/abc/.test(s);',
@@ -160,6 +197,11 @@ typedRuleTester.run(
         code: 'declare const s: string | undefined; /foo/.test(s!);',
         output: 'declare const s: string | undefined; (s!).includes("foo");',
         errors: [{messageId: 'preferIncludes'}]
+      },
+      {
+        code: 'declare const s: string; const x = /^a$/.test(s) as unknown;',
+        output: 'declare const s: string; const x = (s === "a") as unknown;',
+        errors: [{messageId: 'preferEquals'}]
       },
       // `any` is assignable to `string`, so it's still treated as one
       {
