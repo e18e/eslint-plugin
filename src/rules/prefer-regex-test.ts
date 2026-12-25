@@ -117,6 +117,63 @@ function resolvesToRegExp(
   return false;
 }
 
+/**
+ * Determines whether a regex that is shared through a variable has the
+ * global (`g`) flag. `str.match(re)` always starts at index 0 for a global
+ * regex, while `re.test(str)` continues from `re.lastIndex`, so the two are
+ * only interchangeable when the regex is not global.
+ *
+ * Returns `undefined` when the flags cannot be determined.
+ */
+function hasGlobalFlag(
+  node: TSESTree.Node,
+  context: TSESLint.RuleContext<MessageIds, []>
+): boolean | undefined {
+  if (node.type !== 'Identifier') {
+    return undefined;
+  }
+
+  const variable = context.sourceCode
+    .getScope(node)
+    .references.find((ref) => ref.identifier === node)?.resolved;
+
+  if (!variable || variable.defs.length !== 1) {
+    return undefined;
+  }
+
+  const def = variable.defs[0]!;
+  if (def.type !== 'Variable' || def.node.type !== 'VariableDeclarator') {
+    return undefined;
+  }
+
+  // the regex must never be reassigned
+  const writes = variable.references.filter((ref) => ref.isWrite());
+  if (writes.length !== 1 || writes[0]!.identifier !== def.name) {
+    return undefined;
+  }
+
+  const init = def.node.init;
+  if (!init) {
+    return undefined;
+  }
+
+  if (isRegExpLiteral(init)) {
+    return 'regex' in init ? init.regex.flags.includes('g') : undefined;
+  }
+
+  if (isRegExpConstructor(init) && init.type === 'NewExpression') {
+    if (init.arguments.length < 2) {
+      return false;
+    }
+    const flags = init.arguments[1]!;
+    if (flags.type === 'Literal' && typeof flags.value === 'string') {
+      return flags.value.includes('g');
+    }
+  }
+
+  return undefined;
+}
+
 export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
   meta: {
     type: 'suggestion',
@@ -171,6 +228,18 @@ export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
           return;
         }
 
+        // `str.match(re)` ignores `re.lastIndex` for a global regex but
+        // `re.test(str)` does not, so the rewrite can change the result when
+        // the regex object is shared (a variable rather than an inline regex).
+        let canFix = true;
+        if (property.name === 'match' && !isRegExp(regexNode)) {
+          const isGlobal = hasGlobalFlag(regexNode, context);
+          if (isGlobal === true) {
+            return;
+          }
+          canFix = isGlobal === false;
+        }
+
         const sourceCode = context.sourceCode;
         const regexText = sourceCode.getText(regexNode);
         const stringText = sourceCode.getText(stringNode);
@@ -178,9 +247,10 @@ export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
         context.report({
           node,
           messageId: 'preferTest',
-          fix(fixer) {
-            return fixer.replaceText(node, `${regexText}.test(${stringText})`);
-          }
+          fix: canFix
+            ? (fixer) =>
+                fixer.replaceText(node, `${regexText}.test(${stringText})`)
+            : null
         });
       }
     };
