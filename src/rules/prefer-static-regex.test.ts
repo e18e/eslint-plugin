@@ -106,7 +106,7 @@ ruleTester.run('prefer-static-regex', preferStaticRegex, {
       code: 'function f(s) { return new RegExp("foo").test(s); }',
       errors: [
         {
-          messageId: 'preferStatic',
+          messageId: 'preferStaticNewRegExp',
           line: 1,
           column: 24,
           endLine: 1,
@@ -119,7 +119,7 @@ ruleTester.run('prefer-static-regex', preferStaticRegex, {
       code: 'function f(s) { return new RegExp("foo", "i").test(s); }',
       errors: [
         {
-          messageId: 'preferStatic',
+          messageId: 'preferStaticNewRegExp',
           line: 1,
           column: 24,
           endLine: 1,
