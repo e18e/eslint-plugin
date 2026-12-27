@@ -35,11 +35,22 @@ function isTimerCall(node: CallExpression): boolean {
   return false;
 }
 
-function isReassigned(sourceCode: SourceCode, node: Identifier): boolean {
+/**
+ * Checks if the binding can have another value when the callback runs than
+ * when the timer is set
+ */
+function canChange(sourceCode: SourceCode, node: Identifier): boolean {
   const variable = resolveVariable(node, sourceCode);
   return (
     variable !== null &&
-    variable.references.some((ref) => !ref.init && ref.isWrite())
+    (variable.references.some((ref) => !ref.init && ref.isWrite()) ||
+      // e.g. `const id = setInterval(() => fn(id), 100)`, where `id` doesn't
+      // exist yet when the timer is set
+      variable.defs.some(
+        (def) =>
+          (def.type === 'Variable' || def.type === 'ClassName') &&
+          def.node.range![1] > node.range![0]
+      ))
   );
 }
 
@@ -58,7 +69,7 @@ function isSafeArgument(
 
   switch (arg.type) {
     case 'Identifier':
-      return sourceCode === null || !isReassigned(sourceCode, arg);
+      return sourceCode === null || !canChange(sourceCode, arg);
 
     case 'Literal':
       return true;
@@ -194,10 +205,7 @@ export const preferTimerArgs: Rule.RuleModule = {
           const callee = callExpression.callee;
           const callArgs = callExpression.arguments;
 
-          if (
-            callee.type !== 'Identifier' ||
-            isReassigned(sourceCode, callee)
-          ) {
+          if (callee.type !== 'Identifier' || canChange(sourceCode, callee)) {
             return;
           }
 
