@@ -1,6 +1,6 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
 import {tryGetTypedParserServices} from '../utils/typescript.js';
-import {isInBooleanContext} from '../utils/ast.js';
+import {isInBooleanContext, resolveVariable} from '../utils/ast.js';
 
 type MessageIds = 'preferTest';
 
@@ -96,10 +96,7 @@ function resolvesToRegExp(
     return false;
   }
 
-  const scope = context.sourceCode.getScope(node);
-  const variable = scope.references.find(
-    (ref) => ref.identifier === node
-  )?.resolved;
+  const variable = resolveVariable(node, context.sourceCode);
 
   if (!variable) {
     return false;
