@@ -1,7 +1,7 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
 import type ts from 'typescript';
 import {tryGetTypedParserServices} from '../utils/typescript.js';
-import {getStatementList} from '../utils/ast.js';
+import {getStatementList, resolveVariable} from '../utils/ast.js';
 
 type MessageIds = 'preferGetOrInsert';
 type Context = Readonly<TSESLint.RuleContext<MessageIds, []>>;
@@ -145,10 +145,25 @@ function buildReplacement(
   return `${object}.getOrInsert(${key}, ${fallback})`;
 }
 
+function isReassignedBetween(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  identifier: TSESTree.Identifier,
+  start: TSESTree.Node,
+  end: TSESTree.Node
+): boolean {
+  const references = resolveVariable(identifier, sourceCode)?.references ?? [];
+  return references.some(
+    (ref) =>
+      ref.isWrite() &&
+      ref.identifier.range[0] >= start.range[1] &&
+      ref.identifier.range[1] <= end.range[0]
+  );
+}
+
 function visitAssignment(
   context: Context,
   valueNode: TSESTree.Expression,
-  variableName: string,
+  variable: TSESTree.Identifier,
   statement: TSESTree.Node
 ) {
   if (!statement.parent) return;
@@ -178,7 +193,7 @@ function visitAssignment(
       !setKey ||
       !setValue ||
       setValue.type !== 'Identifier' ||
-      setValue.name !== variableName ||
+      setValue.name !== variable.name ||
       setKey.type === 'SpreadElement'
     ) {
       continue;
@@ -194,6 +209,11 @@ function visitAssignment(
   }
 
   if (!setStatement) return;
+
+  // `set()` stores the new value then, not the default
+  if (isReassignedBetween(sourceCode, variable, statement, setStatement)) {
+    return;
+  }
 
   if (
     valueNode.type === 'LogicalExpression' &&
@@ -399,7 +419,7 @@ export const preferGetOrInsert: TSESLint.RuleModule<MessageIds, []> = {
       // const v = map.get(k) ?? default; ...; map.set(k, v)
       VariableDeclarator(node) {
         if (node.id.type !== 'Identifier' || !node.init) return;
-        visitAssignment(context, node.init, node.id.name, node.parent);
+        visitAssignment(context, node.init, node.id, node.parent);
       },
 
       // v = map.get(k) ?? default; ...; map.set(k, v)
@@ -407,7 +427,7 @@ export const preferGetOrInsert: TSESLint.RuleModule<MessageIds, []> = {
         if (node.operator !== '=' || node.left.type !== 'Identifier') return;
         const statement = node.parent;
         if (statement.type !== 'ExpressionStatement') return;
-        visitAssignment(context, node.right, node.left.name, statement);
+        visitAssignment(context, node.right, node.left, statement);
       },
 
       // let v = map.get(k); if (!v) { v = default; map.set(k, v); }

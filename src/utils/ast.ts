@@ -1,6 +1,6 @@
-import type {CallExpression, Node, Expression} from 'estree';
+import type {CallExpression, Identifier, Node, Expression} from 'estree';
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
-import type {Rule, SourceCode} from 'eslint';
+import type {Rule, Scope, SourceCode} from 'eslint';
 
 export type AnyNode = Node | TSESTree.Node;
 
@@ -328,6 +328,29 @@ function isKnownNonArrayCopySource(node: TSESTree.Node): boolean {
 }
 
 /**
+ * Returns the variable an identifier refers to, as resolved by ESLint's scope
+ * analysis, or null if it can't be statically resolved (e.g. undeclared
+ * globals, or bindings in a `with` block).
+ */
+export function resolveVariable(
+  node: TSESTree.Identifier,
+  sourceCode: Readonly<TSESLint.SourceCode>
+): TSESLint.Scope.Variable | null;
+export function resolveVariable(
+  node: Identifier,
+  sourceCode: SourceCode
+): Scope.Variable | null;
+export function resolveVariable(
+  node: Identifier | TSESTree.Identifier,
+  sourceCode: SourceCode | Readonly<TSESLint.SourceCode>
+): Scope.Variable | TSESLint.Scope.Variable | null {
+  const scope = (sourceCode as SourceCode).getScope(node as Identifier);
+  return (
+    scope.references.find((ref) => ref.identifier === node)?.resolved ?? null
+  );
+}
+
+/**
  * Whether the node is (or is a variable holding) a known non-array iterable,
  * such as a `Set`, `Map` or iterator, which doesn't have the array copy methods
  */
@@ -343,9 +366,7 @@ export function resolvesToKnownNonArrayCopySource(
     return false;
   }
 
-  const variable = context.sourceCode
-    .getScope(node)
-    .references.find((ref) => ref.identifier === node)?.resolved;
+  const variable = resolveVariable(node, context.sourceCode);
 
   if (!variable || variable.defs.length !== 1) {
     return false;
