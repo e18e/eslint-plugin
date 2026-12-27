@@ -1,10 +1,10 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
 import {tryGetTypedParserServices} from '../utils/typescript.js';
-import {isInBooleanContext} from '../utils/ast.js';
+import {isInBooleanContext, resolveVariable} from '../utils/ast.js';
 
 type MessageIds = 'preferTest';
 
-function isRegExpLiteral(node: TSESTree.Node): node is TSESTree.Literal {
+function isRegExpLiteral(node: TSESTree.Node): node is TSESTree.RegExpLiteral {
   return (
     node.type === 'Literal' &&
     'regex' in node &&
@@ -96,10 +96,7 @@ function resolvesToRegExp(
     return false;
   }
 
-  const scope = context.sourceCode.getScope(node);
-  const variable = scope.references.find(
-    (ref) => ref.identifier === node
-  )?.resolved;
+  const variable = resolveVariable(node, context.sourceCode);
 
   if (!variable) {
     return false;
@@ -115,6 +112,42 @@ function resolvesToRegExp(
   }
 
   return false;
+}
+
+/**
+ * Checks if a node is a RegExp (literal or constructor) with the `g` flag
+ */
+function isGlobalRegExp(node: TSESTree.Node): boolean {
+  if (isRegExpLiteral(node)) {
+    return node.regex.flags.includes('g');
+  }
+  if (node.type !== 'NewExpression' || !isRegExpConstructor(node)) {
+    return false;
+  }
+  const flags = node.arguments[1];
+  return (
+    flags?.type === 'Literal' &&
+    typeof flags.value === 'string' &&
+    flags.value.includes('g')
+  );
+}
+
+/**
+ * Checks if a node is a variable which is assigned a global RegExp
+ */
+function isGlobalRegExpVariable(
+  node: TSESTree.Node,
+  context: TSESLint.RuleContext<MessageIds, []>
+): boolean {
+  if (node.type !== 'Identifier') {
+    return false;
+  }
+
+  return (
+    resolveVariable(node, context.sourceCode)?.references.some(
+      (ref) => ref.writeExpr && isGlobalRegExp(ref.writeExpr)
+    ) ?? false
+  );
 }
 
 export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
@@ -168,6 +201,14 @@ export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
         }
 
         if (!resolvesToRegExp(regexNode, context)) {
+          return;
+        }
+
+        // `match` ignores `lastIndex` on a global regex, `test` does not
+        if (
+          property.name === 'match' &&
+          isGlobalRegExpVariable(regexNode, context)
+        ) {
           return;
         }
 

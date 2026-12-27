@@ -33,6 +33,11 @@ ruleTester.run('prefer-regex-test (untyped)', preferRegexTest as never, {
     'const result = /test/.exec(str);',
     'const matches = str.match(/test/g);',
 
+    // global regex shared via a variable: `lastIndex` makes `test` differ
+    'const re = /a/g; if (s.match(re)) {}',
+    "const re = new RegExp('a', 'gi'); if (s.match(re)) {}",
+    'let re = /a/; re = /b/g; if (s.match(re)) {}',
+
     // .test() already used
     'if (/test/.test(str)) {}',
     'if (regex.test(str)) {}',
@@ -53,6 +58,16 @@ ruleTester.run('prefer-regex-test (untyped)', preferRegexTest as never, {
   ],
 
   invalid: [
+    {
+      code: 'const re = /a/i; if (s.match(re)) {}',
+      output: 'const re = /a/i; if (re.test(s)) {}',
+      errors: [{messageId: 'preferTest'}]
+    },
+    {
+      code: 'const re = /a/g; if (re.exec(s)) {}',
+      output: 'const re = /a/g; if (re.test(s)) {}',
+      errors: [{messageId: 'preferTest'}]
+    },
     {
       code: 'if (str.match(/test/)) {}',
       output: 'if (/test/.test(str)) {}',

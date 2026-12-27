@@ -1,10 +1,11 @@
-import type {Rule, Scope} from 'eslint';
+import type {Rule, SourceCode} from 'eslint';
 import type {
   CallExpression,
   Expression,
   Identifier,
   SpreadElement
 } from 'estree';
+import {resolveVariable} from '../utils/ast.js';
 
 function isNullOrUndefined(node: Expression): boolean {
   if (node.type === 'Literal' && node.value === null) {
@@ -35,51 +36,47 @@ function isTimerCall(node: CallExpression): boolean {
 }
 
 /**
- * Checks if the binding can have another value when `callback` runs than when
- * the timer is set
+ * Checks if the binding can have another value when the callback runs than
+ * when the timer is set
  */
-function canChange(callback: Scope.Scope, node: Identifier): boolean {
-  for (let s: Scope.Scope | null = callback; s; s = s.upper) {
-    const variable = s.set.get(node.name);
-    if (variable) {
-      return (
-        variable.references.some((ref) => !ref.init && ref.isWrite()) ||
-        // e.g. `const id = setInterval(() => fn(id), 100)`, where `id` doesn't
-        // exist yet when the timer is set
-        variable.defs.some(
-          (def) =>
-            (def.type === 'Variable' || def.type === 'ClassName') &&
-            def.node.range![1] > callback.block.range![0]
-        )
-      );
-    }
-  }
-  return false;
+function canChange(sourceCode: SourceCode, node: Identifier): boolean {
+  const variable = resolveVariable(node, sourceCode);
+  return (
+    variable !== null &&
+    (variable.references.some((ref) => !ref.init && ref.isWrite()) ||
+      // e.g. `const id = setInterval(() => fn(id), 100)`, where `id` doesn't
+      // exist yet when the timer is set
+      variable.defs.some(
+        (def) =>
+          (def.type === 'Variable' || def.type === 'ClassName') &&
+          def.node.range![1] > node.range![0]
+      ))
+  );
 }
 
 function isSafeArgument(
   arg: Expression | SpreadElement,
   evaluatedEagerly: boolean,
-  scope: Scope.Scope | null
+  sourceCode: SourceCode | null
 ): boolean {
   if (arg.type === 'SpreadElement') {
     return (
       evaluatedEagerly &&
       arg.argument.type === 'Identifier' &&
-      isSafeArgument(arg.argument, evaluatedEagerly, scope)
+      isSafeArgument(arg.argument, evaluatedEagerly, sourceCode)
     );
   }
 
   switch (arg.type) {
     case 'Identifier':
-      return scope === null || !canChange(scope, arg);
+      return sourceCode === null || !canChange(sourceCode, arg);
 
     case 'Literal':
       return true;
 
     case 'TemplateLiteral':
       return arg.expressions.every((expr) =>
-        isSafeArgument(expr, evaluatedEagerly, scope)
+        isSafeArgument(expr, evaluatedEagerly, sourceCode)
       );
 
     case 'MemberExpression':
@@ -90,17 +87,17 @@ function isSafeArgument(
       ) {
         return false;
       }
-      if (!isSafeArgument(arg.object, evaluatedEagerly, scope)) {
+      if (!isSafeArgument(arg.object, evaluatedEagerly, sourceCode)) {
         return false;
       }
       if (arg.computed) {
-        return isSafeArgument(arg.property, evaluatedEagerly, scope);
+        return isSafeArgument(arg.property, evaluatedEagerly, sourceCode);
       }
       return true;
 
     case 'ArrayExpression':
       return arg.elements.every(
-        (el) => el === null || isSafeArgument(el, evaluatedEagerly, scope)
+        (el) => el === null || isSafeArgument(el, evaluatedEagerly, sourceCode)
       );
 
     case 'ObjectExpression':
@@ -108,7 +105,7 @@ function isSafeArgument(
         if (prop.type === 'SpreadElement') {
           return (
             evaluatedEagerly &&
-            isSafeArgument(prop.argument, evaluatedEagerly, scope)
+            isSafeArgument(prop.argument, evaluatedEagerly, sourceCode)
           );
         }
         const valueType = prop.value.type;
@@ -120,28 +117,28 @@ function isSafeArgument(
         ) {
           return false;
         }
-        return isSafeArgument(prop.value, evaluatedEagerly, scope);
+        return isSafeArgument(prop.value, evaluatedEagerly, sourceCode);
       });
 
     case 'UnaryExpression':
       if (arg.operator === 'delete') {
         return false;
       }
-      return isSafeArgument(arg.argument, evaluatedEagerly, scope);
+      return isSafeArgument(arg.argument, evaluatedEagerly, sourceCode);
 
     case 'BinaryExpression':
     case 'LogicalExpression':
       return (
         arg.left.type !== 'PrivateIdentifier' &&
-        isSafeArgument(arg.left, evaluatedEagerly, scope) &&
-        isSafeArgument(arg.right, evaluatedEagerly, scope)
+        isSafeArgument(arg.left, evaluatedEagerly, sourceCode) &&
+        isSafeArgument(arg.right, evaluatedEagerly, sourceCode)
       );
 
     case 'ConditionalExpression':
       return (
-        isSafeArgument(arg.test, evaluatedEagerly, scope) &&
-        isSafeArgument(arg.consequent, evaluatedEagerly, scope) &&
-        isSafeArgument(arg.alternate, evaluatedEagerly, scope)
+        isSafeArgument(arg.test, evaluatedEagerly, sourceCode) &&
+        isSafeArgument(arg.consequent, evaluatedEagerly, sourceCode) &&
+        isSafeArgument(arg.alternate, evaluatedEagerly, sourceCode)
       );
 
     // CallExpression, NewExpression, etc.
@@ -207,13 +204,14 @@ export const preferTimerArgs: Rule.RuleModule = {
           const callExpression = firstArg.body;
           const callee = callExpression.callee;
           const callArgs = callExpression.arguments;
-          const scope = sourceCode.getScope(firstArg);
 
-          if (callee.type !== 'Identifier' || canChange(scope, callee)) {
+          if (callee.type !== 'Identifier' || canChange(sourceCode, callee)) {
             return;
           }
 
-          if (!callArgs.every((arg) => isSafeArgument(arg, false, scope))) {
+          if (
+            !callArgs.every((arg) => isSafeArgument(arg, false, sourceCode))
+          ) {
             return;
           }
 
