@@ -4,7 +4,7 @@ import {isInBooleanContext, resolveVariable} from '../utils/ast.js';
 
 type MessageIds = 'preferTest';
 
-function isRegExpLiteral(node: TSESTree.Node): node is TSESTree.Literal {
+function isRegExpLiteral(node: TSESTree.Node): node is TSESTree.RegExpLiteral {
   return (
     node.type === 'Literal' &&
     'regex' in node &&
@@ -115,60 +115,39 @@ function resolvesToRegExp(
 }
 
 /**
- * Determines whether a regex that is shared through a variable has the
- * global (`g`) flag. `str.match(re)` always starts at index 0 for a global
- * regex, while `re.test(str)` continues from `re.lastIndex`, so the two are
- * only interchangeable when the regex is not global.
- *
- * Returns `undefined` when the flags cannot be determined.
+ * Checks if a node is a RegExp (literal or constructor) with the `g` flag
  */
-function hasGlobalFlag(
+function isGlobalRegExp(node: TSESTree.Node): boolean {
+  if (isRegExpLiteral(node)) {
+    return node.regex.flags.includes('g');
+  }
+  if (node.type !== 'NewExpression' || !isRegExpConstructor(node)) {
+    return false;
+  }
+  const flags = node.arguments[1];
+  return (
+    flags?.type === 'Literal' &&
+    typeof flags.value === 'string' &&
+    flags.value.includes('g')
+  );
+}
+
+/**
+ * Checks if a node is a variable which is assigned a global RegExp
+ */
+function isGlobalRegExpVariable(
   node: TSESTree.Node,
   context: TSESLint.RuleContext<MessageIds, []>
-): boolean | undefined {
+): boolean {
   if (node.type !== 'Identifier') {
-    return undefined;
+    return false;
   }
 
-  const variable = context.sourceCode
-    .getScope(node)
-    .references.find((ref) => ref.identifier === node)?.resolved;
-
-  if (!variable || variable.defs.length !== 1) {
-    return undefined;
-  }
-
-  const def = variable.defs[0]!;
-  if (def.type !== 'Variable' || def.node.type !== 'VariableDeclarator') {
-    return undefined;
-  }
-
-  // the regex must never be reassigned
-  const writes = variable.references.filter((ref) => ref.isWrite());
-  if (writes.length !== 1 || writes[0]!.identifier !== def.name) {
-    return undefined;
-  }
-
-  const init = def.node.init;
-  if (!init) {
-    return undefined;
-  }
-
-  if (isRegExpLiteral(init)) {
-    return 'regex' in init ? init.regex.flags.includes('g') : undefined;
-  }
-
-  if (isRegExpConstructor(init) && init.type === 'NewExpression') {
-    if (init.arguments.length < 2) {
-      return false;
-    }
-    const flags = init.arguments[1]!;
-    if (flags.type === 'Literal' && typeof flags.value === 'string') {
-      return flags.value.includes('g');
-    }
-  }
-
-  return undefined;
+  return (
+    resolveVariable(node, context.sourceCode)?.references.some(
+      (ref) => ref.writeExpr && isGlobalRegExp(ref.writeExpr)
+    ) ?? false
+  );
 }
 
 export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
@@ -225,16 +204,12 @@ export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
           return;
         }
 
-        // `str.match(re)` ignores `re.lastIndex` for a global regex but
-        // `re.test(str)` does not, so the rewrite can change the result when
-        // the regex object is shared (a variable rather than an inline regex).
-        let canFix = true;
-        if (property.name === 'match' && !isRegExp(regexNode)) {
-          const isGlobal = hasGlobalFlag(regexNode, context);
-          if (isGlobal === true) {
-            return;
-          }
-          canFix = isGlobal === false;
+        // `match` ignores `lastIndex` on a global regex, `test` does not
+        if (
+          property.name === 'match' &&
+          isGlobalRegExpVariable(regexNode, context)
+        ) {
+          return;
         }
 
         const sourceCode = context.sourceCode;
@@ -244,10 +219,9 @@ export const preferRegexTest: TSESLint.RuleModule<MessageIds, []> = {
         context.report({
           node,
           messageId: 'preferTest',
-          fix: canFix
-            ? (fixer) =>
-                fixer.replaceText(node, `${regexText}.test(${stringText})`)
-            : null
+          fix(fixer) {
+            return fixer.replaceText(node, `${regexText}.test(${stringText})`);
+          }
         });
       }
     };

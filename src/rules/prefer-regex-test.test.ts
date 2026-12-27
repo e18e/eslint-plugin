@@ -36,6 +36,7 @@ ruleTester.run('prefer-regex-test (untyped)', preferRegexTest as never, {
     // global regex shared via a variable: `lastIndex` makes `test` differ
     'const re = /a/g; if (s.match(re)) {}',
     "const re = new RegExp('a', 'gi'); if (s.match(re)) {}",
+    'let re = /a/; re = /b/g; if (s.match(re)) {}',
 
     // .test() already used
     'if (/test/.test(str)) {}',
@@ -65,11 +66,6 @@ ruleTester.run('prefer-regex-test (untyped)', preferRegexTest as never, {
     {
       code: 'const re = /a/g; if (re.exec(s)) {}',
       output: 'const re = /a/g; if (re.test(s)) {}',
-      errors: [{messageId: 'preferTest'}]
-    },
-    {
-      code: 'let re = /a/; re = /b/g; if (s.match(re)) {}',
-      output: null,
       errors: [{messageId: 'preferTest'}]
     },
     {
@@ -475,8 +471,11 @@ typedRuleTester.run('prefer-regex-test (typed)', preferRegexTest, {
           if (str.match(regex)) {}
         }
       `,
-      // flags are unknown, so a global regex cannot be ruled out
-      output: null,
+      output: `
+        function test(regex: RegExp, str: string) {
+          if (regex.test(str)) {}
+        }
+      `,
       errors: [
         {
           messageId: 'preferTest',
@@ -496,8 +495,12 @@ typedRuleTester.run('prefer-regex-test (typed)', preferRegexTest, {
         }
         if (str.match(getRegex())) {}
       `,
-      // flags are unknown, so a global regex cannot be ruled out
-      output: null,
+      output: `
+        function getRegex(): RegExp {
+          return /test/;
+        }
+        if (getRegex().test(str)) {}
+      `,
       errors: [
         {
           messageId: 'preferTest',
@@ -515,8 +518,10 @@ typedRuleTester.run('prefer-regex-test (typed)', preferRegexTest, {
         const regex: RegExp = getFromSomewhere();
         if (str.match(regex)) {}
       `,
-      // flags are unknown, so a global regex cannot be ruled out
-      output: null,
+      output: `
+        const regex: RegExp = getFromSomewhere();
+        if (regex.test(str)) {}
+      `,
       errors: [
         {
           messageId: 'preferTest',
@@ -538,8 +543,14 @@ typedRuleTester.run('prefer-regex-test (typed)', preferRegexTest, {
           if (str.match(config.pattern)) {}
         }
       `,
-      // flags are unknown, so a global regex cannot be ruled out
-      output: null,
+      output: `
+        interface Config {
+          pattern: RegExp;
+        }
+        function test(config: Config) {
+          if (config.pattern.test(str)) {}
+        }
+      `,
       errors: [
         {
           messageId: 'preferTest',
