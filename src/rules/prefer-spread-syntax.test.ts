@@ -489,6 +489,17 @@ typedRuleTester.run('prefer-spread-syntax (typed)', preferSpreadSyntax, {
 
     // concat with an argument that may or may not be an array
     'declare const arr: number[]; declare const x: number | number[]; arr.concat(x);',
+    'declare const arr: number[]; declare const x: any; arr.concat(x);',
+    'declare const arr: unknown[]; declare const x: unknown; arr.concat(x);',
+    'declare const arr: number[]; declare const x: number | any; arr.concat(x);',
+    'function f<T>(arr: T[], x: T) { return arr.concat(x); }',
+    'function f<T extends number[]>(arr: number[], x: T) { return arr.concat(x); }',
+
+    // concat with a type that extends Array
+    'declare const arr: string[]; declare const s: string; arr.concat(s.match(/a/g)!);',
+    'declare const arr: number[]; interface List extends Array<number> {} declare const x: List; arr.concat(x);',
+    'declare const arr: number[]; class List<T> extends Array<T> {} declare const x: List<number>; arr.concat(x);',
+    'declare const arr: number[]; declare const x: number[] & {id: string}; arr.concat(x);',
 
     // Array.from with non-iterable array-like
     'declare const a: ArrayLike<number>; Array.from(a);',
@@ -588,6 +599,20 @@ typedRuleTester.run('prefer-spread-syntax (typed)', preferSpreadSyntax, {
           endColumn: 81
         }
       ]
+    },
+
+    // Array concat with non-array objects
+    {
+      code: 'interface A {a: number} interface B extends A {b: number} declare const arr: A[]; declare const x: B; arr.concat(x);',
+      output:
+        'interface A {a: number} interface B extends A {b: number} declare const arr: A[]; declare const x: B; [...arr, x];',
+      errors: [{messageId: 'preferSpreadArray'}]
+    },
+    {
+      code: 'function f<T extends {id: string}>(arr: T[], x: T) { return arr.concat(x); }',
+      output:
+        'function f<T extends {id: string}>(arr: T[], x: T) { return [...arr, x]; }',
+      errors: [{messageId: 'preferSpreadArray'}]
     },
 
     // Array concat with a typed array argument

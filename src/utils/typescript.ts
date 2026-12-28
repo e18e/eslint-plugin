@@ -57,6 +57,36 @@ const typedArrayTypes = [
 
 export type ArrayKind = 'unknown' | 'ambiguous' | 'array' | 'non-array';
 
+/**
+ * Checks if a value of the given type could be an array, although the type
+ * itself may not be one, e.g. `any`, a type parameter or `RegExpMatchArray`
+ */
+function mayBeArray(type: ts.Type, checker: ts.TypeChecker): boolean {
+  // ts.TypeFlags.Any | ts.TypeFlags.Unknown
+  if (type.flags & (1 | 2)) {
+    return true;
+  }
+
+  if (checker.isArrayType(type) || checker.isTupleType(type)) {
+    return true;
+  }
+
+  if (type.isUnionOrIntersection()) {
+    return type.types.some((t) => mayBeArray(t, checker));
+  }
+
+  const constraint = checker.getBaseConstraintOfType(type);
+  if (constraint && constraint !== type) {
+    return mayBeArray(constraint, checker);
+  }
+  if (type.isTypeParameter()) {
+    return true;
+  }
+
+  const {target = type} = type as Partial<ts.TypeReference>;
+  return (target.getBaseTypes() ?? []).some((t) => mayBeArray(t, checker));
+}
+
 export function getArrayKind(
   node: TSESTree.Node,
   context: Readonly<TSESLint.RuleContext<string, unknown[]>>,
@@ -92,10 +122,12 @@ export function getArrayKind(
     }
   }
 
-  if (arrayCount === 0) {
-    return 'non-array';
+  if (arrayCount === types.length) {
+    return 'array';
   }
-  return arrayCount === types.length ? 'array' : 'ambiguous';
+  return arrayCount > 0 || mayBeArray(type, checker)
+    ? 'ambiguous'
+    : 'non-array';
 }
 
 /**
