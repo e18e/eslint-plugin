@@ -489,6 +489,11 @@ typedRuleTester.run('prefer-spread-syntax (typed)', preferSpreadSyntax, {
 
     // concat with an argument that may or may not be an array
     'declare const arr: number[]; declare const x: number | number[]; arr.concat(x);',
+    'declare const arr: number[]; declare const x: any; arr.concat(x);',
+    'declare const arr: unknown[]; declare const x: unknown; arr.concat(x);',
+    'function f<T>(arr: T[], x: T) { return arr.concat(x); }',
+    'function f<T extends number[]>(arr: number[], x: T) { return arr.concat(x); }',
+    'declare const arr: string[]; declare const s: string; arr.concat(s.match(/a/g)!);',
 
     // Array.from with non-iterable array-like
     'declare const a: ArrayLike<number>; Array.from(a);',
@@ -588,6 +593,14 @@ typedRuleTester.run('prefer-spread-syntax (typed)', preferSpreadSyntax, {
           endColumn: 81
         }
       ]
+    },
+
+    // Array concat with a type parameter that can't be an array
+    {
+      code: 'function f<T extends {id: string}>(arr: T[], x: T) { return arr.concat(x); }',
+      output:
+        'function f<T extends {id: string}>(arr: T[], x: T) { return [...arr, x]; }',
+      errors: [{messageId: 'preferSpreadArray'}]
     },
 
     // Array concat with a typed array argument

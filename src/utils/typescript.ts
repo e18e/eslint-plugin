@@ -75,11 +75,20 @@ export function getArrayKind(
   const checker = services.program.getTypeChecker();
   const types = type.isUnion() ? type.types : [type];
   let arrayCount = 0;
+  let mayBeArray = false;
 
   for (const t of types) {
     if (checker.isArrayType(t) || checker.isTupleType(t)) {
       arrayCount++;
       continue;
+    }
+
+    const constraint =
+      checker.getBaseConstraintOfType(t) ??
+      (t.isTypeParameter() ? checker.getUnknownType() : t);
+    // ts.TypeFlags.Unknown
+    if (constraint.flags & 2 || checker.isArrayLikeType(constraint)) {
+      mayBeArray = true;
     }
 
     if (strict) {
@@ -92,10 +101,10 @@ export function getArrayKind(
     }
   }
 
-  if (arrayCount === 0) {
-    return 'non-array';
+  if (arrayCount === types.length) {
+    return 'array';
   }
-  return arrayCount === types.length ? 'array' : 'ambiguous';
+  return arrayCount > 0 || mayBeArray ? 'ambiguous' : 'non-array';
 }
 
 /**
