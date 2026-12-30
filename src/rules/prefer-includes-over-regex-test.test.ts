@@ -203,6 +203,16 @@ typedRuleTester.run(
         output: 'declare const s: string; const x = (s === "a") as unknown;',
         errors: [{messageId: 'preferEquals'}]
       },
+      {
+        code: 'declare const s: string; const x = <unknown>/^a$/.test(s);',
+        output: 'declare const s: string; const x = <unknown>(s === "a");',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'declare const s: string; const x = /^a$/.test(s)!;',
+        output: 'declare const s: string; const x = (s === "a")!;',
+        errors: [{messageId: 'preferEquals'}]
+      },
       // `any` is assignable to `string`, so it's still treated as one
       {
         code: 'declare const s: any; /^foo/.test(s);',

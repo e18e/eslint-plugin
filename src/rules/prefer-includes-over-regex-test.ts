@@ -68,6 +68,8 @@ function needsParensForEquality(node: TSESTree.Node): boolean {
     case 'BinaryExpression':
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
+    case 'TSTypeAssertion':
+    case 'TSNonNullExpression':
       return true;
     case 'MemberExpression':
       return node.parent.object === node;
