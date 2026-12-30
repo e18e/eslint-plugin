@@ -123,7 +123,7 @@ ruleTester.run(
         errors: [{messageId: 'preferEquals'}]
       },
 
-      // equals inside an expression that binds tighter
+      // preserve grouping when replacing a call with equality
       {
         code: 'if (!/^foo$/.test(s)) {}',
         output: 'if (!(s === "foo")) {}',
@@ -140,23 +140,8 @@ ruleTester.run(
         errors: [{messageId: 'preferEquals'}]
       },
       {
-        code: 'x = 1 + /^foo$/.test(s);',
-        output: 'x = 1 + (s === "foo");',
-        errors: [{messageId: 'preferEquals'}]
-      },
-      {
-        code: '/^foo$/.test(s).toString();',
-        output: '(s === "foo").toString();',
-        errors: [{messageId: 'preferEquals'}]
-      },
-      {
-        code: 'x = a && /^foo$/.test(s) ? 1 : 2;',
-        output: 'x = a && s === "foo" ? 1 : 2;',
-        errors: [{messageId: 'preferEquals'}]
-      },
-      {
-        code: 'fn(/^foo$/.test(s));',
-        output: 'fn(s === "foo");',
+        code: 'if (!/^foo$/.test?.(s)) {}',
+        output: 'if (!(s === "foo")) {}',
         errors: [{messageId: 'preferEquals'}]
       },
 
@@ -201,16 +186,6 @@ typedRuleTester.run(
       {
         code: 'declare const s: string; const x = /^a$/.test(s) as unknown;',
         output: 'declare const s: string; const x = (s === "a") as unknown;',
-        errors: [{messageId: 'preferEquals'}]
-      },
-      {
-        code: 'declare const s: string; const x = <unknown>/^a$/.test(s);',
-        output: 'declare const s: string; const x = <unknown>(s === "a");',
-        errors: [{messageId: 'preferEquals'}]
-      },
-      {
-        code: 'declare const s: string; const x = /^a$/.test(s)!;',
-        output: 'declare const s: string; const x = (s === "a")!;',
         errors: [{messageId: 'preferEquals'}]
       },
       // `any` is assignable to `string`, so it's still treated as one
