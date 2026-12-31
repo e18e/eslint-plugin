@@ -123,6 +123,28 @@ ruleTester.run(
         errors: [{messageId: 'preferEquals'}]
       },
 
+      // preserve grouping when replacing a call with equality
+      {
+        code: 'if (!/^foo$/.test(s)) {}',
+        output: 'if (!(s === "foo")) {}',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'if (!(/^foo$/.test(s))) {}',
+        output: 'if (!(s === "foo")) {}',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'x = y === /^foo$/.test(s);',
+        output: 'x = y === (s === "foo");',
+        errors: [{messageId: 'preferEquals'}]
+      },
+      {
+        code: 'if (!/^foo$/.test?.(s)) {}',
+        output: 'if (!(s === "foo")) {}',
+        errors: [{messageId: 'preferEquals'}]
+      },
+
       // double-quoted literal in pattern handled fine
       {
         code: '/abc/.test(s);',
@@ -160,6 +182,11 @@ typedRuleTester.run(
         code: 'declare const s: string | undefined; /foo/.test(s!);',
         output: 'declare const s: string | undefined; (s!).includes("foo");',
         errors: [{messageId: 'preferIncludes'}]
+      },
+      {
+        code: 'declare const s: string; const x = /^a$/.test(s) as unknown;',
+        output: 'declare const s: string; const x = (s === "a") as unknown;',
+        errors: [{messageId: 'preferEquals'}]
       },
       // `any` is assignable to `string`, so it's still treated as one
       {

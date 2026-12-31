@@ -181,6 +181,76 @@ export function getArrayFromCopyPattern(node: AnyNode): AnyNode | null {
 }
 
 /**
+ * Whether replacing a node with a binary expression would change its grouping.
+ */
+export function needsParensForBinaryExpression(
+  node: AnyNode,
+  operator: '**' | '==='
+): boolean {
+  const parent = (node as NodeWithParent).parent;
+  switch (parent?.type) {
+    case 'ChainExpression':
+      return needsParensForBinaryExpression(parent, operator);
+    case 'UnaryExpression':
+    case 'AwaitExpression':
+    case 'TSTypeAssertion':
+    case 'TSNonNullExpression':
+      return true;
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+      return operator === '===';
+    case 'BinaryExpression':
+      // Exponentiation associates right, equality associates left.
+      if (operator === '**') {
+        return parent.operator === '**' && parent.left === node;
+      }
+      switch (parent.operator) {
+        case '==':
+        case '!=':
+        case '===':
+        case '!==':
+          return parent.right === node;
+        case '&':
+        case '^':
+        case '|':
+          return false;
+        default:
+          return true;
+      }
+    case 'MemberExpression':
+      return parent.object === node;
+    case 'CallExpression':
+    case 'NewExpression':
+      return parent.callee === node;
+    case 'TaggedTemplateExpression':
+      return parent.tag === node;
+    case 'ClassDeclaration':
+    case 'ClassExpression':
+      return parent.superClass === node;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Wraps a binary replacement only when the surrounding syntax requires it.
+ */
+export function wrapBinaryExpression(
+  node: AnyNode,
+  operator: '**' | '===',
+  replacement: string,
+  sourceCode: SourceCode | Readonly<TSESLint.SourceCode>
+): string {
+  if (!needsParensForBinaryExpression(node, operator)) return replacement;
+
+  const source = sourceCode as SourceCode;
+  const isParenthesized =
+    source.getTokenBefore(node as Node)?.value === '(' &&
+    source.getTokenAfter(node as Node)?.value === ')';
+  return isParenthesized ? replacement : `(${replacement})`;
+}
+
+/**
  * Checks if a node needs to be wrapped in parentheses when used as the
  * object of a property access (e.g. `expr.foo()`).
  */

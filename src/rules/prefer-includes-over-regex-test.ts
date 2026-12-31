@@ -1,4 +1,5 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
+import {wrapBinaryExpression} from '../utils/ast.js';
 import {isStringType} from '../utils/typescript.js';
 
 type MessageIds =
@@ -81,6 +82,7 @@ export const preferIncludesOverRegexTest: RuleModule = {
   defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
+
     return {
       CallExpression(node: TSESTree.CallExpression) {
         if (node.callee.type !== 'MemberExpression') return;
@@ -125,7 +127,12 @@ export const preferIncludesOverRegexTest: RuleModule = {
             messageId = 'preferEndsWith';
             break;
           case 'equals':
-            replacement = `${argText} === ${literalText}`;
+            replacement = wrapBinaryExpression(
+              node,
+              '===',
+              `${argText} === ${literalText}`,
+              sourceCode
+            );
             messageId = 'preferEquals';
             break;
         }
