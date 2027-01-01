@@ -117,11 +117,45 @@ function checkBinaryExpression(
   }
 }
 
+// Unlike a comparison, ~indexOf() returns a number. It may only be
+// replaced by includes() when its value is consumed as a boolean.
+function isBooleanContext(node: Rule.Node): boolean {
+  let current = node;
+  while (current.parent) {
+    const parent = current.parent;
+    switch (parent.type) {
+      case 'IfStatement':
+      case 'WhileStatement':
+      case 'DoWhileStatement':
+      case 'ForStatement':
+      case 'ConditionalExpression':
+        return parent.test === current;
+      case 'UnaryExpression':
+        return parent.operator === '!';
+      case 'LogicalExpression':
+        // && and || may return an operand unchanged. Only follow them
+        // when the containing expression itself has a boolean context.
+        if (parent.operator === '&&' || parent.operator === '||') {
+          current = parent;
+          continue;
+        }
+        return false;
+      default:
+        return false;
+    }
+  }
+  return false;
+}
+
 function checkUnaryExpression(
-  node: UnaryExpression,
+  node: UnaryExpression & Rule.NodeParentExtension,
   context: Rule.RuleContext
 ) {
-  if (node.operator === '~' && isIndexOfCall(node.argument)) {
+  if (
+    node.operator === '~' &&
+    isIndexOfCall(node.argument) &&
+    isBooleanContext(node)
+  ) {
     reportIndexOf(context, node, node.argument, false);
     return;
   }
