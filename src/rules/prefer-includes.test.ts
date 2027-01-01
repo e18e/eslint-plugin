@@ -27,7 +27,17 @@ ruleTester.run('prefer-includes', preferIncludes, {
 
     // Other comparisons with -1
     'if (x === -1) {}',
-    'if (-1 === y) {}'
+    'if (-1 === y) {}',
+
+    // A bare bitwise complement is a number outside boolean contexts.
+    'const hasValue = ~items.indexOf(value);',
+    'const score = ~["a", "b"].indexOf("b"); score + 10;',
+    'function position() { return ~items.indexOf(value); }',
+    'const position = 1 + ~items.indexOf(value);',
+    'fn(~items.indexOf(value));',
+    'const value = ~items.indexOf(item) && fallback;',
+    'const value = ready || ~items.indexOf(item);',
+    'const value = ready ? ~items.indexOf(item) : 0;'
   ],
 
   invalid: [
@@ -122,9 +132,29 @@ ruleTester.run('prefer-includes', preferIncludes, {
       errors: [{messageId: 'preferIncludes', line: 1, column: 5}]
     },
     {
-      code: 'const hasValue = ~items.indexOf(value);',
-      output: 'const hasValue = items.includes(value);',
-      errors: [{messageId: 'preferIncludes', line: 1, column: 18}]
+      code: 'while (~items.indexOf(value)) {}',
+      output: 'while (items.includes(value)) {}',
+      errors: [{messageId: 'preferIncludes'}]
+    },
+    {
+      code: 'do {} while (~items.indexOf(value));',
+      output: 'do {} while (items.includes(value));',
+      errors: [{messageId: 'preferIncludes'}]
+    },
+    {
+      code: 'for (; ~items.indexOf(value); ) {}',
+      output: 'for (; items.includes(value); ) {}',
+      errors: [{messageId: 'preferIncludes'}]
+    },
+    {
+      code: 'const value = ~items.indexOf(item) ? "yes" : "no";',
+      output: 'const value = items.includes(item) ? "yes" : "no";',
+      errors: [{messageId: 'preferIncludes'}]
+    },
+    {
+      code: 'if ((ready && ~items.indexOf(item)) || other) {}',
+      output: 'if ((ready && items.includes(item)) || other) {}',
+      errors: [{messageId: 'preferIncludes'}]
     },
 
     // Negated bitwise NOT (!~)
