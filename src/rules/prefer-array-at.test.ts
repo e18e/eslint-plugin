@@ -237,6 +237,32 @@ const last2 = arr2.at(-1)`,
           endColumn: 47
         }
       ]
+    },
+
+    // Optional chaining
+    {
+      code: 'const last = arr?.[arr.length - 1]',
+      output: 'const last = arr?.at(-1)',
+      errors: [
+        {
+          messageId: 'preferAt',
+          data: {array: 'arr'},
+          line: 1,
+          column: 14,
+          endLine: 1,
+          endColumn: 35
+        }
+      ]
+    },
+    {
+      code: 'const name = obj.items?.[obj.items.length - 1].name',
+      output: 'const name = obj.items?.at(-1).name',
+      errors: [{messageId: 'preferAt', data: {array: 'obj.items'}}]
+    },
+    {
+      code: 'const last = (a ?? b)?.[(a ?? b).length - 1]',
+      output: 'const last = (a ?? b)?.at(-1)',
+      errors: [{messageId: 'preferAt', data: {array: 'a ?? b'}}]
     }
   ]
 });

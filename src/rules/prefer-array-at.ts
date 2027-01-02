@@ -115,7 +115,11 @@ export const preferArrayAt: TSESLint.RuleModule<MessageIds, []> = {
             const objectText = needsParensForPropertyAccess(node.object)
               ? `(${arrayText})`
               : arrayText;
-            return fixer.replaceText(node, `${objectText}.at(-1)`);
+            const optionalChain = node.optional ? '?.' : '.';
+            return fixer.replaceText(
+              node,
+              `${objectText}${optionalChain}at(-1)`
+            );
           }
         });
       }
