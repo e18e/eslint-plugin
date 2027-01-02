@@ -30,6 +30,10 @@ describe('getNodeConstraint', () => {
     ).toBeNull();
   });
 
+  test('null if node version is not a valid range', () => {
+    expect(getNodeConstraint({engines: {node: 'lts/*'}})).toBeNull();
+  });
+
   test('returns node version', () => {
     expect(
       getNodeConstraint({
