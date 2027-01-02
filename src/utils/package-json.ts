@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs';
 import * as pkg from 'empathic/package';
 import type {Rule} from 'eslint';
-import {satisfies, isLessThanRange} from 'verkit';
+import {satisfies, isLessThanRange, isValidRange} from 'verkit';
 
 /**
- * Gets the node engine constraint from `package.json` if possible
+ * Gets the node engine constraint from `package.json` if it has a valid one
  * @param {Record} packageJson Package to process
  * @return {string | null}
  */
@@ -19,7 +19,7 @@ export function getNodeConstraint(
 
   const nodeVersion = engines.node;
 
-  if (typeof nodeVersion !== 'string') {
+  if (typeof nodeVersion !== 'string' || !isValidRange(nodeVersion)) {
     return null;
   }
 
